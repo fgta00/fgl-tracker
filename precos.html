@@ -7,7 +7,8 @@
 <style>
 :root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#172438;--ink2:#5b6676;--bd:#d6dde3;--bg:#f3f5f7;--card:#fff;--red:#b42318;--amb:#b54708}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',Arial,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--av);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 18px}
+.tracker-shell{position:sticky;top:0;z-index:5}.tracker-main-nav{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 18px;background:#0e2c43;color:#fff}.tracker-brand{font-weight:700;font-size:16px;margin-right:18px;color:#fff;text-decoration:none}.tracker-main-link{align-self:stretch;display:flex;align-items:center;padding:0 16px;border-bottom:3px solid transparent;font-size:12px;font-weight:700;letter-spacing:.5px;color:#9aabba;text-decoration:none}.tracker-main-link:hover{color:#fff}.tracker-main-link.active{color:#fff;border-bottom-color:#4dbbfa}.tracker-main-nav .sp{flex:1}.tracker-main-nav #who{color:#cbd6df;font-size:12px}
+header{position:static;background:var(--av);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 18px}
 header .logo{font-weight:700;margin-right:14px}header button.tab{background:none;border:0;color:#cfe3d7;font:inherit;font-weight:600;padding:8px 12px;border-radius:6px;cursor:pointer}
 header button.tab.active{background:#ffffff22;color:#fff}header .sp{flex:1}header a{color:#cfe3d7;font-size:12px;text-decoration:none;margin-left:10px}
 #who{font-size:12px;color:#cfe3d7}
@@ -23,7 +24,7 @@ textarea{width:100%;min-height:60px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.kpi{background:var(--av-l);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:18px}.kpi span{font-size:12px;color:var(--ink2)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--av-l);color:var(--av)}.tag.warn{background:#fef0c7;color:var(--amb)}
-.fred{display:none}body.is-fred .fred{display:revert}body.is-fred .card.fred,body.is-fred div.fred{display:block}
+.fred{display:none}body.is-fred .fred{display:revert}body.is-fred .card.fred,body.is-fred div.fred{display:block}body.is-fred .tracker-main-link.fred{display:flex}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
 .prem-grid label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;border-bottom:1px dashed #e3e7ea;padding:3px 0}
 .prem-sec{grid-column:1/-1;font-weight:700;color:var(--av);margin-top:8px}
@@ -33,14 +34,23 @@ textarea{width:100%;min-height:60px}
 @media(max-width:820px){.grid2{grid-template-columns:1fr}}
 </style></head>
 <body>
-<header>
+<div class="tracker-shell">
+<nav class="tracker-main-nav" aria-label="Menu principal do Tracker">
+  <a class="tracker-brand" href="precificacao.html">🌿 FGL</a>
+  <a class="tracker-main-link active" href="precos.html?v=5" aria-current="page">PREÇOS 2027</a>
+  <a class="tracker-main-link" href="precificacao.html">PROD BR</a>
+  <a class="tracker-main-link fred" href="index.html">PROD ASIA</a>
+  <span class="sp"></span><span id="who"></span>
+</nav>
+<header aria-label="Preços 2027">
   <span class="logo">🌿 FGL · Preços 2027</span>
   <button class="tab active" data-pane="sim">Simulador / Mix</button>
   <button class="tab" data-pane="tab">Tabela de preços</button>
   <button class="tab" data-pane="cot">Cotação</button>
   <button class="tab fred" data-pane="prem">Premissas</button>
-  <span class="sp"></span><span id="who"></span><a href="precificacao.html">← PROD BR</a>
+  <span class="sp"></span>
 </header>
+</div>
 <main>
 <div id="gate" class="card" style="display:none"></div>
 <div id="demo-banner" class="card" style="display:none;background:#fef0c7;border-color:#f5c56b"><b>MODO DEMONSTRAÇÃO</b> — nada é salvo nem enviado ao Supabase. Importe o JSON privado de premissas em “Premissas” para testar.</div>
@@ -111,5 +121,5 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
 </div>
 </main>
 <div id="toast"></div>
-<script src="assets/pricing/precos-app.js?v=4"></script>
+<script src="assets/pricing/precos-app.js?v=5"></script>
 </body></html>
