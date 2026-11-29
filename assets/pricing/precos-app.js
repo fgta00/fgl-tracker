@@ -408,7 +408,7 @@ async function boot() {
     const r = await supa.rpc('pricing_role');
     role = r.error ? null : r.data;
     $('who').textContent = user.email || '';
-    if (!role) return gate('<h2>Sem acesso ao módulo de preços</h2><p class="hint">Peça ao Fred para incluir sua conta no time comercial.</p>');
+    if (!role) return gate('<h2>Sem acesso ao módulo de preços</h2><p class="hint">Sua conta ainda não foi incluída no módulo. O Fred deve executar o SQL de liberação do comercial no Supabase.</p>');
   }
   document.body.classList.toggle('is-fred', isFred());
   $('app').style.display = 'block';
