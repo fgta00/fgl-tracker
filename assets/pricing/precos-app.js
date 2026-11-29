@@ -1,0 +1,426 @@
+/* FGL · Preços 2027 — aplicação da tela precos.html
+ * Segurança:
+ *  - Este arquivo e o engine.js são públicos: não contêm custos, cotações nem margens.
+ *  - Papel vem do Supabase (pricing_role), nunca do e-mail no navegador.
+ *  - Custos só existem na memória da sessão do Fred (pricing_config); nada de custo vai para localStorage.
+ *  - Troca de conta ou logout recarrega a página e descarta o estado.
+ *  - ?demo=1 abre um modo de demonstração isolado: sem Supabase, sem gravar nada.
+ */
+(function () {
+'use strict';
+const SUPA_URL = 'https://zytlxglrzjzcybxhhgso.supabase.co', SUPA_KEY = 'sb_publishable_R059JG4GGKZa2aacg3ceHQ_v9vgLSzD';
+const E = window.FGLPricing;
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (v, d = 2) => v == null || !isFinite(v) ? '–' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const usd = (v, d = 3) => v == null || !isFinite(v) ? '–' : 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = (v, d = 0) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: d });
+const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+const clone = o => JSON.parse(JSON.stringify(o));
+const toast = m => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 3600); };
+
+// limpa chaves antigas da versão anterior (podiam conter custos)
+if (!DEMO) ['fgl_pricing_draft_v1', 'fgl_pricing_published_v1'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+
+let supa = null, user = null, role = null;
+const ST = { draft: null, pub: null }; // draft = {premissas, catalogo} (custos, só Fred) · pub = versão publicada (só preços)
+const isFred = () => role === 'fred';
+const quoteKey = () => 'fgl_pricing_quote_v2:' + (user && user.id);
+
+/* ════════ PERSISTÊNCIA ════════ */
+const DB = {
+  async loadDraft() {
+    if (DEMO) return null;
+    const { data, error } = await supa.from('pricing_config').select('payload').eq('id', 'draft').maybeSingle();
+    if (error) throw error;
+    return data && data.payload;
+  },
+  async saveDraft(d) {
+    if (DEMO) return;
+    const { error } = await supa.from('pricing_config').upsert({ id: 'draft', payload: d, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  },
+  async loadPublished() {
+    if (DEMO) return ST.pub;
+    const { data, error } = await supa.from('pricing_published').select('versao,payload,published_at').order('versao', { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error;
+    return data ? Object.assign({ versao: data.versao, publicadoEm: data.published_at }, data.payload) : null;
+  },
+  async quoteList() {
+    const { data, error } = await supa.from('pricing_quotes').select('id,title,updated_at').order('updated_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    return data || [];
+  },
+  async quoteLoad(id) {
+    const { data, error } = await supa.from('pricing_quotes').select('id,payload,revision').eq('id', id).single();
+    if (error) throw error;
+    return data;
+  },
+  async quoteSave(id, revision, payload) {
+    const { data, error } = await supa.rpc('pricing_save_quote', { p_id: id, p_revision: revision, p_payload: payload });
+    if (error) throw error;
+    if (!data || !Number.isInteger(data.revision)) throw new Error('Resposta inesperada ao salvar');
+    return data;
+  },
+  async publish(pub, priv) {
+    if (DEMO) return Object.assign({ versao: 'demo', publicadoEm: new Date().toISOString() }, pub);
+    const { data, error } = await supa.rpc('pricing_publish', { p_public: pub, p_private: priv });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || row.versao == null) throw new Error('resposta inesperada do servidor');
+    return Object.assign({ versao: row.versao, publicadoEm: row.published_at }, pub);
+  }
+};
+const PRICER = {
+  async mix(itens) {
+    if (isFred()) {
+      if (!ST.draft) throw new Error('carregue as premissas primeiro');
+      return { local: true, res: E.calcEmbarque(itens, ST.draft.premissas, ST.draft.catalogo) };
+    }
+    const { data, error } = await supa.functions.invoke('pricing-quote', { body: { itens } });
+    if (error) throw new Error((data && data.error) || error.message || 'erro no servidor');
+    if (!data || !Array.isArray(data.itens) || data.versao == null) throw new Error('resposta inesperada do servidor');
+    return { local: false, res: data };
+  }
+};
+const pubPrem = () => (ST.pub && ST.pub.premissasPublicas) || null;
+const fatorAtual = local => local ? E.fatorCBS(ST.draft.premissas) : (ST.pub && ST.pub.tabela.fatorCBS);
+
+/* ════════ SIMULADOR ════════ */
+const SIM = { last: null,
+  catalog() { return isFred() && ST.draft ? E.catalogoPublico(ST.draft.catalogo) : (ST.pub && ST.pub.catalogoPublico) || null; },
+  init() {
+    const cat = SIM.catalog(), tb = $('sim-in').querySelector('tbody');
+    if (!cat) { tb.innerHTML = '<tr><td colspan="6" class="hint">Sem tabela publicada ainda.</td></tr>'; return; }
+    tb.innerHTML = cat.produtos.map(p => `<tr data-size="${esc(p.size)}"><td><b>${esc(p.size)}</b> · ${esc(p.nome)}<br><span class="hint">${esc(p.medidas)} · caixa ${num(p.unCaixa)} un</span></td>
+      <td><input type="number" step="1000" min="0" value="0"></td><td><select><option>1</option><option>2</option><option>3</option><option>4</option></select></td>
+      <td class="mono f"></td><td class="mono c"></td><td class="mono v"></td></tr>`).join('');
+    tb.querySelectorAll('input,select').forEach(el => el.addEventListener('input', SIM.preview));
+    SIM.preview();
+  },
+  items() { return [...$('sim-in').querySelectorAll('tbody tr[data-size]')].map(tr => ({ size: tr.dataset.size, qty: Math.round(+tr.querySelector('input').value || 0), artes: +tr.querySelector('select').value })); },
+  preview() {
+    const cat = SIM.catalog(); if (!cat) return; let cbm = 0;
+    $('sim-in').querySelectorAll('tbody tr[data-size]').forEach(tr => {
+      const p = cat.produtos.find(x => x.size === tr.dataset.size), q = +tr.querySelector('input').value || 0;
+      const cx = Math.ceil(q / p.unCaixa), v = cx * p.caixaCm.reduce((a, b) => a * b, 1) / 1e6; cbm += v;
+      const fx = cat.faixas[p.size] || []; let f = fx[0] || 0; fx.forEach(t => { if (t <= q) f = t; });
+      tr.querySelector('.f').textContent = q ? num(f) : ''; tr.querySelector('.c').textContent = q ? num(cx) : ''; tr.querySelector('.v').textContent = q ? num(v, 2) : '';
+    });
+    const P = isFred() && ST.draft ? ST.draft.premissas : pubPrem();
+    if (!P) return;
+    const L = E.layout(cbm, Object.assign({}, E.NEUTROS, P));
+    $('sim-status').textContent = cbm ? `${num(cbm, 1)} CBM → ${L.descricao} · ocupação do último equipamento ${num(L.ocupacaoUltimo * 100)}%` : '';
+  },
+  async calc() {
+    const it = SIM.items().filter(i => i.qty > 0); if (!it.length) return toast('Informe ao menos uma quantidade');
+    for (const i of it) if (i.qty / i.artes < 10000) toast(`Atenção: ${i.size} com menos de 10.000 un por arte`);
+    try {
+      const { local, res } = await PRICER.mix(it);
+      if (!local && ST.pub && res.versao !== ST.pub.versao) { ST.pub = await DB.loadPublished(); TAB.render(); toast('Tabela atualizada para a versão ' + res.versao); }
+      SIM.last = { res, local, versao: local ? 'rascunho' : res.versao, fator: local ? fatorAtual(true) : res.fatorCBS }; SIM.render();
+    } catch (e) { toast('Não foi possível calcular: ' + (e.message || e)); }
+  },
+  render() {
+    const { res, local, fator } = SIM.last, L = res.embarque;
+    const rows = res.itens.map(i => { const sem = r2(i.preco), com = r2(sem * fator); return { i, sem, com }; });
+    const tot = rows.reduce((s, r) => s + r.i.qty * r.com, 0);
+    $('sim-kpis').innerHTML = `<div class="kpi"><b>${esc(L.descricao)}</b><span>${num(L.cbm, 1)} CBM · ocupação ${num(L.ocupacaoUltimo * 100)}%</span></div>
+      <div class="kpi"><b>${brl(tot)}</b><span>valor do pedido c/ CBS/IBS · ${local ? 'premissas em rascunho' : 'tabela versão ' + esc(SIM.last.versao)}</span></div>` +
+      (local ? `<div class="kpi"><b>${brl(res.itens.reduce((s, i) => s + (i.rota === 'DIRETA' ? i.direta : i.encomenda).desembolso, 0), 0)}</b><span>desembolso (rota escolhida)</span></div>
+      <div class="kpi"><b>${brl(res.itens.reduce((s, i) => s + i.qty * (i.rota === 'DIRETA' ? i.direta : i.encomenda).lucro, 0), 0)}</b><span>lucro líquido estimado</span></div>` : '');
+    const fredCols = local ? '<th>Direta</th><th>Encomenda</th><th>Rota</th><th>Custo efetivo</th><th>Margem</th>' : '';
+    $('sim-out').innerHTML = `<thead><tr><th>Tamanho</th><th>Qtd</th><th>Artes</th><th>Faixa</th>${fredCols}<th>Preço s/ CBS/IBS</th><th>Preço c/ CBS/IBS</th><th>Por caixa c/ CBS/IBS</th><th>Total c/ CBS/IBS</th></tr></thead><tbody>` +
+      rows.map(({ i, sem, com }) => { const r = local ? (i.rota === 'DIRETA' ? i.direta : i.encomenda) : null;
+        return `<tr><td><b>${esc(i.size)}</b></td><td class="mono">${num(i.qty)}</td><td>${num(i.artes)}</td><td class="mono">${num(i.faixa)}</td>` +
+          (local ? `<td class="mono">${brl(i.direta.preco, 4)}</td><td class="mono">${brl(i.encomenda.preco, 4)}</td><td><span class="tag">${esc(i.rota)}</span></td><td class="mono">${brl(r.custoEfetivo, 4)}</td><td class="mono">${num(r.margem * 100, 1)}%</td>` : '') +
+          `<td class="mono">${brl(sem)}</td><td class="mono"><b>${brl(com)}</b></td><td class="mono">${brl(com * i.unCaixa)}</td><td class="mono">${brl(com * i.qty)}</td></tr>`; }).join('') + '</tbody>';
+    $('sim-note').textContent = 'Mudou a quantidade de algum tamanho? Recalcule — frete e despesas fixas mudam.';
+  },
+  toQuote() {
+    if (!COT.ready) return toast('Aguarde o carregamento das cotações');
+    if (!SIM.last) return toast('Calcule o embarque primeiro');
+    const { res, fator, versao } = SIM.last;
+    COT.opts.push({ titulo: res.itens.length > 1 ? 'Mix ' + res.itens.map(i => i.size + ' ' + num(i.qty / 1000) + 'k').join(' + ') : `${res.itens[0].size} ${num(res.itens[0].qty)} un`,
+      embarque: res.embarque.descricao, versao,
+      itens: res.itens.map(i => { const sem = r2(i.preco); return { size: i.size, descricao: COT.desc(i.size), qty: i.qty, artes: i.artes, precoSemCBS: sem, precoComCBS: r2(sem * fator) }; }) });
+    COT.render(); show('cot'); toast('Opção adicionada à cotação');
+  }
+};
+
+/* ════════ TABELA ════════ */
+const TAB = { mode: 'com',
+  render() {
+    const P = ST.pub; if (!P) { $('tab-body').innerHTML = '<p class="hint">Nenhuma tabela publicada ainda.</p>'; $('tab-ver').textContent = ''; return; }
+    $('tab-ver').textContent = 'versão ' + P.versao;
+    $('tab-info').textContent = `Publicada em ${new Date(P.publicadoEm).toLocaleString('pt-BR')} · câmbio US$ 1 = ${brl(P.tabela.cambio)} · CBS/IBS ${num((P.tabela.aliqCBS + P.tabela.aliqIBS) * 100, 1)}% sobre o preço sem ICMS · faixa = quantidade igual ou imediatamente abaixo do pedido.`;
+    const m = TAB.mode;
+    $('tab-body').innerHTML = P.tabela.tamanhos.map(t => `<h3 style="margin:14px 0 6px">${esc(t.nome)} · ${esc(t.medidas)} <span class="hint">caixa ${num(t.unCaixa)} un · 20': ${num(t.capacidade["20'"])} cx · 40': ${num(t.capacidade["40'"])} cx · 40'HC: ${num(t.capacidade["40'HC"])} cx</span></h3>
+      <table class="ttab"><thead><tr><th>Quantidade</th><th>1 arte</th><th>2 artes</th><th>3 artes</th><th>4 artes</th></tr></thead><tbody>${t.linhas.map(l => `<tr><td class="mono">${num(l.qty)}</td>${l.cols.map(c => !c ? '<td class="na">—</td>' : `<td class="mono">${m === 'fob' ? usd(c.fobUSD) : brl(m === 'com' ? c.comCBS : c.semCBS)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
+  },
+  pdf(doc) { if (!ST.pub) return toast('Nenhuma tabela publicada'); openWin('docs-comercial.html?v=2&doc=' + doc, 'fgl-docs-comercial', { doc, tabela: ST.pub.tabela }); }
+};
+
+/* ════════ COTAÇÃO ════════ */
+function commercialOptions(opts) {
+  return (Array.isArray(opts) ? opts : []).map(o => ({
+    titulo: String(o.titulo || ''), embarque: String(o.embarque || ''), versao: typeof o.versao === 'number' ? o.versao : String(o.versao ?? ''),
+    itens: (Array.isArray(o.itens) ? o.itens : []).map(i => ({ size: String(i.size || ''), descricao: String(i.descricao || ''),
+      qty: Number(i.qty) || 0, artes: Number(i.artes) || 1, precoSemCBS: Number(i.precoSemCBS) || 0, precoComCBS: Number(i.precoComCBS) || 0 }))
+  }));
+}
+const QUOTE_FIELDS = ['q-codigo', 'q-validade', 'q-cliente', 'q-contato', 'q-email', 'q-cidade', 'q-projeto', 'q-visao', 'q-p1', 'q-p2', 'q-p3', 'q-cond', 'q-fmt'];
+const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0, dirty: false, saving: null, timer: null, blocked: false, defaults: null,
+  desc(size) { const p = SIM.catalog().produtos.find(x => x.size === size); return `${p.nome} · ${p.medidas}`; },
+  busy(on) { document.querySelectorAll('#pane-cot input, #pane-cot textarea, #pane-cot select, #pane-cot button').forEach(el => { if (el.id !== 'q-retry') el.disabled = on; }); },
+  status(text, retry = false) { $('q-save-state').textContent = text; $('q-retry').hidden = !retry; },
+  capture() { return { fields: Object.fromEntries(QUOTE_FIELDS.map(id => [id, $(id).value])), opts: commercialOptions(COT.opts) }; },
+  apply(payload) {
+    const fields = payload && payload.fields || {};
+    QUOTE_FIELDS.forEach(id => { $(id).value = typeof fields[id] === 'string' ? fields[id] : COT.defaults[id]; });
+    COT.opts = commercialOptions(payload && payload.opts);
+    COT.render(false);
+  },
+  async list() {
+    if (DEMO) return;
+    const rows = await DB.quoteList();
+    $('q-saved').innerHTML = '<option value="">Nova cotação</option>' + rows.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Sem título')} · ${esc(new Date(q.updated_at).toLocaleDateString('pt-BR'))}</option>`).join('');
+    $('q-saved').value = COT.id || '';
+    return rows;
+  },
+  async init() {
+    const cat = SIM.catalog(); if (cat) $('q-size').innerHTML = cat.produtos.map(p => `<option value="${esc(p.size)}">${esc(p.size)} · ${esc(p.nome)}</option>`).join('');
+    if (COT.initialized) return;
+    COT.busy(true);
+    COT.initialized = true;
+    if (!COT.defaults) {
+      COT.defaults = Object.fromEntries(QUOTE_FIELDS.map(id => [id, $(id).value]));
+      QUOTE_FIELDS.forEach(id => { $(id).addEventListener('input', COT.changed); $(id).addEventListener('change', COT.changed); });
+      window.addEventListener('beforeunload', e => { if (!DEMO && (COT.dirty || COT.saving)) { e.preventDefault(); e.returnValue = ''; } });
+    }
+    $('q-saved').onchange = () => COT.open($('q-saved').value);
+    if (!DEMO) {
+      try { $('q-import-local').hidden = !localStorage.getItem(quoteKey()); } catch (_) { }
+      try {
+        COT.status('Carregando cotações…');
+        const rows = await COT.list();
+        if (rows.length) { const q = await DB.quoteLoad(rows[0].id); COT.id = q.id; COT.revision = q.revision; COT.apply(q.payload); $('q-saved').value = q.id; }
+        else COT.blank();
+      } catch (e) { COT.status('Não foi possível carregar. Confira a migration e tente novamente.', true); COT.initialized = false; return; }
+    } else { COT.blank(); $('q-saved').disabled = true; }
+    COT.ready = true; COT.busy(false); if (DEMO) $('q-saved').disabled = true;
+    COT.status(DEMO ? 'Demonstração · somente nesta sessão' : COT.revision ? 'Salvo no Supabase' : 'Nova cotação · salvamento automático ao editar');
+  },
+  blank() {
+    COT.id = crypto.randomUUID(); COT.revision = 0; COT.dirty = false; COT.blocked = false;
+    COT.apply({ fields: COT.defaults, opts: [] });
+    const d = new Date(); $('q-codigo').value = 'AV Q' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + '-' + COT.id.slice(0, 8).toUpperCase();
+  },
+  changed() {
+    if (!COT.ready) return;
+    if (DEMO) return COT.status('Demonstração · somente nesta sessão');
+    COT.dirty = true;
+    if (COT.blocked) return;
+    COT.status('Alterações pendentes…'); clearTimeout(COT.timer);
+    COT.timer = setTimeout(() => COT.flush(), 700);
+  },
+  async flush() {
+    clearTimeout(COT.timer);
+    if (DEMO) return true;
+    if (COT.saving) return COT.saving;
+    if (COT.blocked || !COT.ready) return false;
+    if (!COT.dirty) return true;
+    COT.saving = (async () => {
+      try {
+        do {
+        while (COT.dirty) {
+          const payload = COT.capture(); COT.dirty = false; COT.status('Salvando…');
+          try { const row = await DB.quoteSave(COT.id, COT.revision, payload); COT.revision = row.revision; }
+          catch (e) { COT.dirty = true; throw e; }
+        }
+        try { await COT.list(); } catch (_) { /* A gravação já foi confirmada. */ }
+        } while (COT.dirty);
+        COT.status('Salvo no Supabase');
+        return true;
+      } catch (e) {
+        COT.blocked = e.code === '40001';
+        COT.status(COT.blocked ? 'Esta cotação mudou em outro dispositivo. Recarregue para evitar sobrescrever.' : 'Não salvo. Verifique a conexão e tente novamente.', true);
+        return false;
+      } finally { COT.saving = null; }
+    })();
+    return COT.saving;
+  },
+  async retry() {
+    if (!COT.ready) return COT.init();
+    if (COT.blocked) {
+      if (!confirm('Descartar as alterações desta tela e carregar a versão salva no Supabase?')) return;
+      try { const q = await DB.quoteLoad(COT.id); COT.revision = q.revision; COT.apply(q.payload); COT.dirty = false; COT.blocked = false; COT.status('Salvo no Supabase'); }
+      catch (_) { COT.status('Falha ao recarregar. Tente novamente.', true); }
+      return;
+    }
+    return COT.flush();
+  },
+  async open(id) {
+    if (!COT.ready || !(await COT.flush())) { $('q-saved').value = COT.id || ''; return; }
+    if (!id) return COT.newQuote();
+    COT.ready = false; COT.busy(true);
+    try { const q = await DB.quoteLoad(id); COT.id = q.id; COT.revision = q.revision; COT.apply(q.payload); COT.status('Salvo no Supabase'); }
+    catch (_) { $('q-saved').value = COT.id; COT.status('Não foi possível abrir a cotação. Tente novamente.'); }
+    finally { COT.ready = true; COT.busy(false); }
+  },
+  async newQuote() {
+    if (!COT.ready || !(await COT.flush())) return;
+    COT.blank(); $('q-saved').value = ''; COT.status(DEMO ? 'Demonstração · somente nesta sessão' : 'Nova cotação · salvamento automático ao editar');
+  },
+  async importLocal() {
+    if (DEMO || !COT.ready || !(await COT.flush())) return;
+    try {
+      const old = JSON.parse(localStorage.getItem(quoteKey()) || 'null');
+      if (!old || !Array.isArray(old.opts)) return toast('Nenhum rascunho antigo neste navegador');
+      COT.blank(); COT.opts = commercialOptions(old.opts); COT.render(); await COT.flush();
+    } catch (_) { toast('Não foi possível importar o rascunho antigo'); }
+  },
+  addFromTable() {
+    if (!COT.ready) return toast('Aguarde o carregamento das cotações');
+    if (!ST.pub) return toast('Nenhuma tabela publicada');
+    const size = $('q-size').value, qty = Math.round(+$('q-qty').value), artes = +$('q-artes').value;
+    if (!Number.isSafeInteger(qty) || !Number.isInteger(artes) || artes < 1 || artes > 4 || qty < 10000 * artes) return toast(`Informe ao menos ${num(10000 * artes)} unidades para ${artes} arte(s)`);
+    const t = ST.pub.tabela.tamanhos.find(x => x.size === size); let l = t.linhas[0]; t.linhas.forEach(x => { if (x.qty <= qty) l = x; });
+    const c = l.cols[artes - 1]; if (!c) return toast(`Com ${artes} artes o mínimo é ${num(10000 * artes)} un`);
+    COT.opts.push({ titulo: `${size} ${num(qty)} un${artes > 1 ? ' · ' + artes + ' artes' : ''}`, embarque: c.embarque, versao: ST.pub.versao,
+      itens: [{ size, descricao: COT.desc(size), qty, artes, precoSemCBS: c.semCBS, precoComCBS: c.comCBS }] });
+    COT.render();
+  },
+  remove(k) { if (!COT.ready) return; COT.opts.splice(k, 1); COT.render(); },
+  render(save = true) {
+    if (save) COT.changed();
+    const box = $('q-opts');
+    if (!COT.opts.length) { box.innerHTML = '<p class="hint">Nenhuma opção ainda.</p>'; return; }
+    box.innerHTML = COT.opts.map((o, k) => `<div class="opt"><div class="row"><b>Opção ${String.fromCharCode(65 + k)}</b><span class="grow">${esc(o.titulo)}</span><span class="hint">${esc(o.embarque || '')} · tabela ${esc(o.versao ?? '')}</span><button class="btn" data-rm="${k}">Remover</button></div>
+      <table><thead><tr><th>Item</th><th>Qtd</th><th>Artes</th><th>Unit. s/ CBS/IBS</th><th>Unit. c/ CBS/IBS</th><th>Total c/ CBS/IBS</th></tr></thead><tbody>${o.itens.map(i => `<tr><td>${esc(i.descricao)}</td><td class="mono">${num(i.qty)}</td><td>${num(i.artes)}</td><td class="mono">${brl(i.precoSemCBS)}</td><td class="mono"><b>${brl(i.precoComCBS)}</b></td><td class="mono">${brl(i.qty * i.precoComCBS)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => COT.remove(+b.dataset.rm));
+  },
+  pdf() {
+    if (!COT.ready) return toast('Aguarde o carregamento das cotações');
+    if (!COT.opts.length) return toast('Adicione ao menos uma opção');
+    const cat = SIM.catalog();
+    const dias = +$('q-validade').value || 15, emissao = new Date(), validade = new Date(Date.now() + dias * 864e5);
+    const pct = ['q-p1', 'q-p2', 'q-p3'].map(id => Math.max(0, +$(id).value || 0)), rot = ['no pedido', 'na entrega', 'em 30 dias'];
+    const pag = pct.map((p, k) => p ? p + '% ' + rot[k] : '').filter(Boolean).join(' · ') + '.';
+    const linhas = $('q-cond').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.indexOf(':'); return k > 0 ? [l.slice(0, k).trim(), l.slice(k + 1).trim()] : ['Observação', l]; });
+    const ins = linhas.findIndex(c => /^frete/i.test(c[0])); const cond = linhas.slice(); cond.splice(ins >= 0 ? ins : cond.length, 0, ['Pagamento', pag]);
+    cond.push(['Validade e câmbio', 'Proposta válida até ' + validade.toLocaleDateString('pt-BR') + '; preços sujeitos ao câmbio no fechamento do pedido.']);
+    // ficha do produto a partir dos tamanhos cotados
+    const sizes = [...new Set(COT.opts.flatMap(o => o.itens.map(i => i.size)))];
+    const prods = sizes.map(s => cat.produtos.find(p => p.size === s)).filter(Boolean);
+    const curto = p => p.nome.split(' (')[0].toLowerCase().replace(/^./, c => c.toUpperCase());
+    const porTam = (f) => { const v = prods.map(f); return new Set(v).size === 1 ? v[0] : prods.map((p, k) => `${curto(p)}: ${v[k]}`).join(' · '); };
+    const specs = [['Material', 'Ráfia PP + laminação BOPP'], ['Impressão', '5 cores (cromia) nos 5 lados'],
+      ['Alça', porTam(p => (p.specs[1] || '').replace(/^Alça\s*/i, ''))], ['Embalagem', porTam(p => `caixas com ${p.unCaixa} un`)]];
+    const cot = { codigo: $('q-codigo').value, emissao: emissao.toISOString(), validade: validade.toISOString(),
+      cliente: $('q-cliente').value || 'Cliente', contato: $('q-contato').value || $('q-email').value, local: $('q-cidade').value, projeto: $('q-projeto').value,
+      lead: $('q-visao').value, specs, opcoes: COT.opts.map(o => ({ embarque: o.embarque, itens: o.itens })), cond };
+    openWin('proposta.html?v=2', 'fgl-proposta', { cotacao: cot, formato: $('q-fmt').value });
+  }
+};
+
+/* ════════ PREMISSAS (Fred) ════════ */
+const LABELS = [['Geral', [['Cambio', 'Câmbio US$→R$', 4], ['Seguro', 'Seguro (% FOB+frete)', '%'], ['MargemFY', 'Margem FY HK', '%'], ['CilQtd', 'Cilindros por arte', 0], ['CilUSD', 'US$ por cilindro', 2], ['MinPorArte', 'Mínimo un por arte', 0]]],
+ ['Tributos importação 2027', [['AliqII', 'II', '%'], ['AliqCBS', 'CBS', '%'], ['AliqIBS', 'IBS', '%'], ['ICMSimpRJ', 'ICMS importação RJ', '%'], ['AliqAFRMM', 'AFRMM', '%'], ['Siscomex', 'Siscomex R$', 2]]],
+ ['Logística', [['CapLCL', 'Limite LCL (CBM)', 1], ['CapCtn20', "Cap. 20' (CBM)", 1], ['CapCtn40dry', "Cap. 40' (CBM)", 1], ['CapCtn40', "Cap. 40'HC (CBM)", 1], ['FreteLCL', 'Frete LCL US$/CBM', 2], ['Frete20', "Frete 20' US$", 2], ['Frete40', "Frete 40'HC US$", 2], ['THCctn', 'THC R$/ctn', 2], ['THCmin', 'THC LCL mín R$', 2], ['THCcbm', 'THC LCL R$/CBM', 2]]],
+ ['Direta (RJ)', [['D_ArmLCL', 'Armazenagem LCL', 2], ['D_Arm20', "Armazenagem 20'", 2], ['D_Arm40', "Armazenagem 40'HC", 2], ['D_DevCtn', 'Dev. ctn US$', 2], ['D_TRS', 'TRS US$', 2], ['D_ISPS', 'ISPS US$', 2], ['D_Descons', 'Desconsol. US$', 2], ['D_Liber', 'Liberação US$', 2], ['D_Boleto', 'Boleto R$', 2], ['D_Mercante', 'Mercante R$', 2], ['D_OutrosAd', 'Outras aduaneiras R$', 2], ['D_Despach', 'Despachante R$', 2], ['D_FechCamb', 'Fech. câmbio US$', 2], ['D_Motoboy', 'Motoboy R$', 2], ['D_FretePorto', 'Frete porto→depósito R$', 2], ['D_OutrosNAd', 'Outras não aduaneiras R$', 2]]],
+ ['Encomenda (trading SC)', [['E_ArmLCL', 'Armazenagem LCL', 2], ['E_ArmCtn', 'Armazenagem/ctn', 2], ['E_AFRMMfixo', 'AFRMM fixo', 2], ['E_Descons', 'Desconsolidação', 2], ['E_IOF', 'IOF', 2], ['E_AdValorem', 'Ad valorem (% CIF)', '%'], ['E_TaxaAdm', 'Taxa adm', 2], ['E_Pesagem', 'Pesagem', 2], ['E_DevVazio', 'Dev. vazio', 2], ['E_Picking', 'Picking R$/CBM', 2], ['E_Carreg', 'Carregamento', 2], ['E_Despach', 'Despachante', 2], ['E_Markup', 'Mark-up trading', '%'], ['E_ICMS', 'ICMS saída SC', '%'], ['E_Repasse', 'Repasse', '%'], ['E_FreteCtn', 'Frete SC→AV R$/ctn', 2], ['E_FreteLCL', 'Frete SC→AV R$/CBM LCL', 2]]],
+ ['Venda AV', [['ICMSvenda', 'ICMS venda', '%'], ['Comissao', 'Comissão', '%'], ['MktPct', 'Marketing', '%'], ['CustoFixo', 'Custo fixo', '%'], ['IRCS', 'IRPJ+CSLL', '%'], ['FreteEntrega', 'Frete entrega R$/un', 4], ['Margem', 'MARGEM LÍQUIDA ALVO', '%'], ['SaldoCredor', 'Saldo credor ICMS (1/0)', 0], ['RealizICMS', '% crédito ICMS realizável', '%'], ['TaxaFin', 'Custo de capital a.a.', '%'], ['MesesICMS', 'Meses p/ realizar crédito', 0]]]];
+const PREM = {
+  render() {
+    if (!ST.draft) { $('prem-grid').innerHTML = '<p class="hint" style="grid-column:1/-1">Nenhuma premissa carregada. Use “Importar JSON” com o arquivo privado <b>premissas_precos_2027.json</b> e depois “Salvar rascunho”.</p>'; $('quotes-grid').innerHTML = ''; $('prem-check').textContent = ''; return; }
+    const P = ST.draft.premissas;
+    $('prem-grid').innerHTML = LABELS.map(([sec, arr]) => `<div class="prem-sec">${esc(sec)}</div>` + arr.map(([k, l, f]) => `<label>${esc(l)}<input type="number" step="any" data-k="${k}" data-f="${f}" value="${f === '%' ? +(P[k] * 100).toFixed(4) : P[k]}"></label>`).join('')).join('') +
+      `<div class="prem-sec">Rota da tabela</div><label>Rota<select id="prem-rota">${['MELHOR', 'DIRETA', 'ENCOMENDA'].map(r => `<option ${P.Rota === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`;
+    $('prem-grid').querySelectorAll('input[data-k]').forEach(el => el.addEventListener('input', () => PREM.set(el)));
+    $('prem-rota').onchange = e => { ST.draft.premissas.Rota = e.target.value; PREM.dirty(); };
+    const C = ST.draft.catalogo;
+    $('quotes-grid').innerHTML = C.produtos.map(p => `<h3 style="margin:10px 0 4px">${esc(p.size)} · ${esc(p.nome)} · ${esc(p.medidas)}</h3><table><thead><tr><th>Faixa (un)</th><th>FOB US$/un</th><th>Amostra US$</th></tr></thead><tbody>${(C.cotacoes[p.size] || []).map((t, i) => `<tr><td class="mono">${num(t[0])}</td><td><input type="number" step="0.001" value="${t[1]}" data-s="${esc(p.size)}" data-i="${i}" data-c="1"></td><td><input type="number" step="1" value="${t[2]}" data-s="${esc(p.size)}" data-i="${i}" data-c="2"></td></tr>`).join('')}</tbody></table>`).join('');
+    $('quotes-grid').querySelectorAll('input[data-s]').forEach(el => el.addEventListener('input', () => { ST.draft.catalogo.cotacoes[el.dataset.s][+el.dataset.i][+el.dataset.c] = +el.value; PREM.dirty(); }));
+    PREM.check();
+  },
+  set(el) { const v = +el.value; if (!isFinite(v)) return; ST.draft.premissas[el.dataset.k] = el.dataset.f === '%' ? v / 100 : v; PREM.dirty(); },
+  dirty() { $('prem-state').textContent = 'alterado — não salvo'; $('prem-state').className = 'tag warn'; PREM.check(); },
+  check() { try { const r = E.calcEmbarque([{ size: 'M', qty: 80000 }], ST.draft.premissas, ST.draft.catalogo).itens[0]; $('prem-check').textContent = `Agora: M 80.000 → Direta ${brl(r.direta.preco, 4)} · Encomenda ${brl(r.encomenda.preco, 4)}.`; } catch (e) { $('prem-check').textContent = 'Erro: ' + e.message; } },
+  async save() {
+    if (!ST.draft) return toast('Nada para salvar');
+    try { await DB.saveDraft(ST.draft); $('prem-state').textContent = DEMO ? 'demonstração (não salvo)' : 'salvo'; $('prem-state').className = 'tag'; toast(DEMO ? 'Modo demonstração: nada foi salvo' : 'Rascunho salvo no Supabase'); return true; }
+    catch (e) { toast('Erro ao salvar: ' + (e.message || e)); return false; }
+  },
+  async publish() {
+    if (!ST.draft) return toast('Carregue as premissas primeiro');
+    if (!confirm('Publicar nova tabela para o time comercial?')) return;
+    if (!(await PREM.save())) return;
+    try {
+      const P = ST.draft.premissas;
+      const pub = { tabela: E.tabelaPublica(E.tabelaPrecos(P, ST.draft.catalogo)), catalogoPublico: E.catalogoPublico(ST.draft.catalogo),
+        premissasPublicas: { CapLCL: P.CapLCL, CapCtn20: P.CapCtn20, CapCtn40dry: P.CapCtn40dry, CapCtn40: P.CapCtn40, ICMSvenda: P.ICMSvenda, AliqCBS: P.AliqCBS, AliqIBS: P.AliqIBS } };
+      ST.pub = await DB.publish(pub, { premissas: P, catalogo: ST.draft.catalogo });
+      TAB.render(); toast('Tabela publicada — versão ' + ST.pub.versao);
+    } catch (e) { toast('Publicação NÃO concluída: ' + (e.message || e)); }
+  },
+  export() { if (!ST.draft) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ST.draft, null, 1)], { type: 'application/json' })); a.download = 'premissas_precos_2027.json'; a.click(); },
+  import(f) {
+    if (!f) return;
+    f.text().then(t => { const d = JSON.parse(t); if (!d || !d.premissas || !d.catalogo) throw new Error('arquivo inválido');
+      E.calcEmbarque([{ size: d.catalogo.produtos[0].size, qty: 10000 }], d.premissas, d.catalogo); // valida
+      ST.draft = d; PREM.render(); PREM.dirty(); SIM.init(); COT.init(); if (DEMO) { ST.pub = Object.assign({ versao: 'demo', publicadoEm: new Date().toISOString() }, { tabela: E.tabelaPublica(E.tabelaPrecos(d.premissas, d.catalogo)), catalogoPublico: E.catalogoPublico(d.catalogo) }); TAB.render(); } })
+      .catch(e => toast('Erro: ' + e.message));
+  }
+};
+
+/* ════════ DOCUMENTOS (abre a página e envia os dados) ════════ */
+function openWin(url, type, msg) {
+  const w = window.open(url, '_blank'); if (!w) return toast('Libere pop-ups para abrir o documento');
+  let sent = false;
+  const onMsg = ev => {
+    if (ev.origin === location.origin && ev.source === w && ev.data && ev.data.type === type + '-ready' && !sent) {
+      sent = true; w.postMessage(Object.assign({}, msg, { type }), location.origin); window.removeEventListener('message', onMsg);
+    }
+  };
+  window.addEventListener('message', onMsg);
+  setTimeout(() => { if (!sent) toast('O documento não respondeu — confirme que ' + url.split('?')[0] + ' está publicado'); }, 8000);
+}
+
+/* ════════ NAVEGAÇÃO, SESSÃO E BOOT ════════ */
+function show(p) { document.querySelectorAll('.pane').forEach(x => x.classList.toggle('active', x.id === 'pane-' + p)); document.querySelectorAll('header .tab').forEach(t => t.classList.toggle('active', t.dataset.pane === p)); }
+document.querySelectorAll('header .tab').forEach(t => t.onclick = () => show(t.dataset.pane));
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); TAB.mode = b.dataset.m; TAB.render(); });
+function gate(html) { $('gate').innerHTML = html; $('gate').style.display = 'block'; $('app').style.display = 'none'; }
+
+async function boot() {
+  if (DEMO) {
+    role = 'fred'; $('demo-banner').style.display = 'block'; $('who').textContent = 'demonstração';
+  } else {
+    if (!window.supabase) return gate('<h2>Sem conexão</h2><p class="hint">Não foi possível carregar o Supabase.</p>');
+    supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    const { data } = await supa.auth.getSession(); user = data && data.session && data.session.user || null;
+    // qualquer troca de conta ou saída descarta tudo o que está carregado
+    const uid0 = user && user.id;
+    supa.auth.onAuthStateChange((_ev, session) => { if (((session && session.user && session.user.id) || null) !== (uid0 || null)) { ST.draft = null; ST.pub = null; location.reload(); } });
+    if (!user) return gate('<h2>Entre para continuar</h2><p class="hint">Faça login no <a href="precificacao.html">PROD BR</a> e volte para esta página.</p>');
+    const r = await supa.rpc('pricing_role');
+    role = r.error ? null : r.data;
+    $('who').textContent = user.email || '';
+    if (!role) return gate('<h2>Sem acesso ao módulo de preços</h2><p class="hint">Peça ao Fred para incluir sua conta no time comercial.</p>');
+  }
+  document.body.classList.toggle('is-fred', isFred());
+  $('app').style.display = 'block';
+  try {
+    if (isFred() && !DEMO) { const d = await DB.loadDraft(); if (d && d.premissas) ST.draft = d; }
+    ST.pub = await DB.loadPublished();
+  } catch (e) { toast('Erro ao carregar: ' + (e.message || e)); }
+  if (isFred()) PREM.render();
+  SIM.init(); TAB.render(); await COT.init();
+  if (isFred() && !ST.draft) show('prem');
+}
+
+Object.assign(window, { SIM, TAB, COT, PREM, show });
+boot();
+})();

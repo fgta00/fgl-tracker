@@ -653,6 +653,8 @@ function updateHeaderVisibility(){
   const tabTracker=document.getElementById('tab-tracker');
   const btnSecurity=document.getElementById('btn-security');
   if(tabImport)tabImport.style.display=(!reviewer&&isFred)?'':'none';
+  const tabPrecos=document.getElementById('tab-precos'); // acesso real controlado por pricing_team no Supabase
+  if(tabPrecos)tabPrecos.style.display=(authUser&&!reviewer)?'':'none';
   if(tabTracker)tabTracker.style.display=(!reviewer&&isFred)?'':'none';
   if(btnSecurity)btnSecurity.style.display=(!reviewer&&isFred)?'':'none';
   applyMetaReviewerMode();
@@ -1082,11 +1084,12 @@ window.addEventListener('unhandledrejection',e=>{console.error('Promise rejeitad
 
 /* ════════ ABAS ════════ */
 function showTab(id){
+  if(id==='import'){location.href='precos.html?v=4';return;} // aba Importação aposentada (nov/2026)
   if(id==='revenda'&&typeof crmGoPage==='function')crmGoPage('dashboard');
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+id).classList.add('active');
   document.querySelectorAll('header .tab').forEach(t=>t.classList.remove('active'));
-  document.getElementById('tab-'+id).classList.add('active');
+  const tabEl=document.getElementById('tab-'+id);if(tabEl)tabEl.classList.add('active');
   if(id==='import'){checkLock();}else{document.getElementById('ovl-lock').classList.remove('open');}
 }
 

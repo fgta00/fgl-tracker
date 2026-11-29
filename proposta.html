@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta comercial · Ânima Verde</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--av:#1F5C3A;--av2:#2E7D4F;--avl:#EEF5F0;--ink:#1B2430;--ink2:#5A6573;--ink3:#8A94A0;--bd:#DCE3E8;--row:#F7F9FA}
+*{box-sizing:border-box}body{margin:0;background:#e4e7ea;font-family:Inter,'IBM Plex Sans',Arial,sans-serif;color:var(--ink);font-size:9.2pt;line-height:1.45}
+.pg{width:210mm;height:297mm;margin:16px auto;background:#fff;box-shadow:0 6px 30px #0002;padding:13mm 16mm 0;display:flex;flex-direction:column;position:relative;break-after:page}
+.pg:last-child{break-after:auto}
+.pg.cover{padding:14mm 16mm 0}
+.cv-top{display:grid;grid-template-columns:66mm 1fr;gap:9mm}.cv-top .hero{height:84mm;border-radius:3mm;overflow:hidden}.cv-top .hero img,.cv-mid .side img{width:100%;height:100%;object-fit:cover;display:block}
+.cv-top .txt{display:flex;flex-direction:column}.cv-top .txt img{height:15mm;align-self:flex-start}.cv-top h1{font-size:21pt;font-weight:800;letter-spacing:-.4px;line-height:1.15;margin:7mm 0 4mm;color:var(--ink)}
+.cv-top p{margin:0;font-size:10pt;line-height:1.6;color:var(--ink2)}
+.cv-mid{display:grid;grid-template-columns:1fr 62mm;gap:9mm;margin-top:8mm;align-items:stretch}.cv-mid .side{height:76mm;border-radius:3mm;overflow:hidden}
+.cv-h{font-size:14pt;font-weight:800;letter-spacing:-.2px;margin:0 0 5mm;color:var(--ink)}.cv-h:after{content:"";display:block;width:12mm;height:1mm;background:var(--av2);border-radius:1mm;margin-top:2mm}
+.cv-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.cv-stats div{border-top:1px solid var(--bd);padding-top:3mm}
+.cv-stats b{display:block;font-size:24pt;font-weight:800;color:var(--av);line-height:1}.cv-stats strong{display:block;font-size:9pt;margin:2mm 0 1mm}.cv-stats span{font-size:8pt;color:var(--ink2);line-height:1.45;display:block}
+.cv-prod{margin-top:7mm}.cv-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
+.cv-cards div{text-align:center}.cv-cards img{width:100%;height:40mm;object-fit:contain;display:block;margin-bottom:3mm}
+.cv-cards b{display:block;font-size:10pt}.cv-cards span{display:block;font-size:8pt;color:var(--ink2);line-height:1.5;margin-top:1mm}
+.cv-ft{margin-top:auto;margin-left:-16mm;margin-right:-16mm;background:var(--av);color:#fff;font-size:8.4pt;padding:4.5mm 16mm;display:flex;justify-content:space-between}
+
+/* cabeçalho */
+.hd{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:5mm;border-bottom:1.5px solid var(--av)}
+.hd img{height:14mm}.hd .r{text-align:right}.hd .k{font-size:7.2pt;font-weight:700;letter-spacing:1.6px;color:var(--av2)}
+.hd .c{font-size:17pt;font-weight:800;letter-spacing:-.2px;line-height:1.15}.hd .d{font-size:8pt;color:var(--ink2)}
+/* cliente */
+.to{padding:5mm 0 0}.lbl{font-size:7pt;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--av2)}
+.to h1{font-size:17pt;font-weight:800;letter-spacing:-.3px;margin:1mm 0 .8mm;line-height:1.15}.to p{margin:0;color:var(--ink2)}.to p b{color:var(--ink);font-weight:600}
+/* seções */
+.sec{margin-top:5.5mm}.st{display:flex;align-items:baseline;gap:2.5mm;margin-bottom:2.6mm}
+.st .n{font-size:8pt;font-weight:800;color:#fff;background:var(--av);width:5mm;height:5mm;border-radius:50%;display:inline-grid;place-items:center;transform:translateY(-.3mm)}
+.st h2{font-size:10.5pt;font-weight:700;margin:0;letter-spacing:-.1px}.st:after{content:"";flex:1;border-top:1px solid var(--bd);margin-left:2mm;transform:translateY(-1mm)}
+.lead{margin:0 0 2.6mm;color:var(--ink2)}
+.spec{display:grid;grid-template-columns:repeat(2,1fr);gap:0 8mm}
+.spec div{display:grid;grid-template-columns:27mm 1fr;padding:1.3mm 0;border-bottom:1px solid #EDF1F4}.spec dt{color:var(--ink3);font-size:8.2pt}.spec dd{margin:0;font-weight:500}
+/* tabela de opções */
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.op th{font-size:7.2pt;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#fff;background:var(--av);padding:2.2mm 3mm;text-align:right}
+.op th:nth-child(-n+2),.op td:nth-child(-n+2){text-align:left}.op th:first-child{border-radius:1.5mm 0 0 0}.op th:last-child{border-radius:0 1.5mm 0 0}
+.op td{padding:2.6mm 3mm;border-bottom:1px solid var(--bd);text-align:right;vertical-align:top}
+.op td.o{width:11mm}.op td.o span{display:inline-grid;place-items:center;width:6mm;height:6mm;border-radius:50%;background:var(--avl);color:var(--av);font-weight:800;font-size:8.5pt}
+.op td b{font-weight:700}.op td small{display:block;color:var(--ink3);font-size:7.8pt;margin-top:.3mm}
+.op td.t{font-weight:800}.op tr.ch td{background:var(--row);padding-top:1.6mm;padding-bottom:1.6mm;font-size:8.4pt;color:var(--ink2);border-bottom:1px solid #EDF1F4}
+.op tr.ch td:nth-child(2){padding-left:7mm}.op tr.ch td.t{font-weight:500}.op tr.parent td{border-bottom:0}
+.note{font-size:7.8pt;color:var(--ink2);margin-top:2mm}.note.box{background:var(--avl);border-left:2.5px solid var(--av2);padding:2.4mm 3.5mm;border-radius:0 1.5mm 1.5mm 0}
+/* condições */
+.cd td{padding:1.9mm 3mm;border-bottom:1px solid #EDF1F4;vertical-align:top}.cd td:first-child{width:37mm;color:var(--ink2);font-weight:600;font-size:8.4pt;background:var(--row)}
+.cd tr:first-child td{border-top:1px solid #EDF1F4}
+/* sobre / contato */
+.about{display:grid;grid-template-columns:1fr auto;gap:10mm;align-items:end;margin-top:auto;padding:4mm 0;border-top:1px solid var(--bd)}
+.about p{margin:0;color:var(--ink2);font-size:8.2pt;max-width:105mm}.about p b{color:var(--av)}
+.contact{text-align:right;font-size:8.2pt;line-height:1.5}.contact b{font-size:9.4pt}.contact a{color:var(--av2);font-weight:600;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--bd);border-radius:2mm;overflow:hidden;margin-top:3mm}
+.stats div{text-align:center;padding:3.5mm 2mm}.stats div+div{border-left:1px solid var(--bd)}.stats b{display:block;font-size:15pt;font-weight:800;color:var(--av)}.stats span{font-size:7.8pt;color:var(--ink2)}
+.photos{height:30mm;border-radius:2mm;overflow:hidden;margin-top:3.5mm}.photos img{width:100%;height:100%;object-fit:cover}
+.sign{border:1px solid var(--bd);border-radius:2mm;padding:4.5mm 5mm;margin-top:1mm}
+.sign h3{margin:0 0 1mm;font-size:9.6pt}.sign p{margin:0 0 6mm;color:var(--ink2)}
+.sign .g{display:grid;grid-template-columns:1fr 1fr;gap:10mm}.sign .g div{border-top:1px solid var(--ink3);padding-top:1.6mm;font-size:8.2pt;color:var(--ink2);line-height:1.55}.sign .g b{color:var(--ink)}
+.box-opt{display:inline-block;width:3mm;height:3mm;border:1px solid var(--ink3);border-radius:.6mm;margin:0 1mm -0.4mm 2.5mm}
+.ft{margin-top:auto;display:flex;justify-content:space-between;font-size:7.2pt;color:var(--ink3);padding:3mm 0 7mm;border-top:1px solid #EDF1F4}
+.about+.ft{margin-top:0}
+.toolbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ccc;display:flex;gap:10px;align-items:center;padding:10px 20px;font-size:13px}.toolbar b{margin-right:auto}.toolbar select,.toolbar button{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #bbb;background:#fff}.toolbar button{background:var(--av);color:#fff;border-color:var(--av)}
+@page{size:A4;margin:0}@media print{.toolbar{display:none}body{background:#fff}.pg{margin:0;box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><div class="toolbar"><b>Proposta comercial</b><select id="sel-fmt" onchange="render()"><option value="1p">1 página</option><option value="capa">Com capa (2 páginas)</option></select><button onclick="window.print()">Imprimir / Salvar PDF</button></div><div id="root"></div>
+<script>
+'use strict';
+/* Proposta comercial — recebe a cotação do precos.html via postMessage {type:'fgl-proposta', cotacao, formato}.
+   Aceita só mensagens da janela que abriu esta página (mesma origem). Todo texto é escapado: nada vira HTML. */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=v=>{const n=Number(v);return isFinite(n)?n:0;};
+const brl=v=>'R$ '+N(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>N(v).toLocaleString('pt-BR');
+const dBR=d=>d.toLocaleDateString('pt-BR');
+const NOMES={L:'Grande (36 L) — 45 × 40 × 20 cm',M:'Médio (28 L) — 40 × 35 × 20 cm',S:'Pequeno — 24 × 29 × 18 cm',T:'Térmica — 33 × 33 × 20 cm'};
+const VENDEDOR={nome:'Danielle Gédeon',cargo:'Gerente Comercial',whats:'+55 21 99252 4023',email:'comercial@animaverde.com.br',site:'www.animaverde.com.br'};
+let Q=null;
+
+const header=()=>`<div class="hd"><img src="assets/brand/logo-verde.png" alt="Ânima Verde">
+  <div class="r"><div class="k">PROPOSTA COMERCIAL</div><div class="c">${esc(Q.codigo)}</div><div class="d">Emissão ${dBR(Q.emissao)} · Validade ${dBR(Q.validade)}</div></div></div>`;
+const client=()=>`<div class="to"><div class="lbl">Preparada para</div><h1>${esc(Q.cliente)}</h1>
+  <p>${[Q.contato,Q.local].filter(Boolean).map(esc).join(' · ')}</p>${Q.projeto?`<p><b>Projeto:</b> ${esc(Q.projeto)}</p>`:''}</div>`;
+const sec=(n,t,body)=>`<div class="sec"><div class="st"><span class="n">${n}</span><h2>${esc(t)}</h2></div>${body}</div>`;
+const spec=()=>`<div class="spec">${Q.specs.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</div>`;
+const nm=i=>(i.size&&NOMES[i.size])||i.descricao||'';const un=i=>N(i.precoComCBS);const embOf=o=>String(o.embarque||'').replace(/(\d)x/g,'$1 × ');
+const artesTxt=i=>`${num(i.artes)} arte${N(i.artes)>1?'s':''}`;
+const opcoes=()=>{const rows=Q.opcoes.map((o,k)=>{const L=String.fromCharCode(65+k);
+    const tot=o.itens.reduce((s,i)=>s+N(i.qty)*un(i),0),qtd=o.itens.reduce((s,i)=>s+N(i.qty),0);
+    if(o.itens.length===1){const i=o.itens[0];return `<tr><td class="o"><span>${L}</span></td><td><b>${esc(nm(i))}</b><small>${artesTxt(i)} · ${esc(embOf(o))}</small></td><td>${num(i.qty)}</td><td>${brl(un(i))}</td><td class="t">${brl(tot)}</td></tr>`;}
+    return `<tr class="parent"><td class="o"><span>${L}</span></td><td><b>Mix no mesmo embarque</b><small>${o.itens.map(i=>esc(nm(i).split(' — ')[0].split(' · ')[0])).join(' + ')} · ${esc(embOf(o))}</small></td><td>${num(qtd)}</td><td></td><td class="t">${brl(tot)}</td></tr>`+
+      o.itens.map(i=>`<tr class="ch"><td></td><td>${esc(nm(i))} · ${artesTxt(i)}</td><td>${num(i.qty)}</td><td>${brl(un(i))}</td><td class="t">${brl(N(i.qty)*un(i))}</td></tr>`).join('');}).join('');
+  return `<table class="op"><thead><tr><th>Opção</th><th>Produto</th><th>Quantidade</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`;};
+const TAX='Valores por unidade com ICMS e CBS/IBS incluídos (CBS/IBS destacados na nota fiscal; empresas do regime regular aproveitam o crédito). Cilindros de impressão e amostra incluídos.';
+// destaque seguro: escapa tudo e só depois coloca <b> em percentuais e datas
+const fmtV=v=>esc(v).replace(/(\d+(?:[.,]\d+)?%|\d{2}\/\d{2}\/\d{4})/g,'<b>$1</b>');
+const cond=()=>`<table class="cd">${Q.cond.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmtV(v)}</td></tr>`).join('')}</table>`;
+const V=VENDEDOR;
+const contact=()=>`<div class="contact"><b>${esc(V.nome)}</b><br>${esc(V.cargo)} · Ânima Verde<br>${esc(V.whats)} · ${esc(V.email)}<br><a>${esc(V.site)}</a></div>`;
+const foot=(p,n)=>`<div class="ft"><span>Ânima Verde · Proposta ${esc(Q.codigo)}</span><span>Página ${p} de ${n}</span></div>`;
+
+function v1(p=1,n=1){return `<div class="pg">${header()}${client()}
+  ${sec(1,'Produto',`<p class="lead">${esc(Q.lead)}</p>`+spec())}
+  ${sec(2,'Opções de investimento',opcoes()+`<div class="note">${TAX}</div>`)}
+  ${sec(3,'Condições comerciais',cond())}
+  <div class="about"><p><b>Ânima Verde</b> — ecobags sob medida para o varejo desde 2005. Mais de 30 milhões de sacolas entregues para redes como Zona Sul, Walmart, Bretas e Leroy Merlin.</p>${contact()}</div>
+  ${foot(p,n)}</div>`;}
+function capa(){return `<div class="pg cover">
+  <div class="cv-top"><div class="hero"><img src="assets/brand/capa-hero.jpg" alt=""></div>
+    <div class="txt"><img src="assets/brand/logo-verde.png" alt="Ânima Verde"><h1>Sacolas reutilizáveis premium para supermercados</h1>
+      <p>Desde 2005 desenvolvemos soluções em sacolas reutilizáveis personalizadas para o varejo. Nossa experiência em importação, aliada à sustentabilidade, inovação e qualidade, transforma cada sacola em uma ferramenta de fortalecimento da marca e fidelização do consumidor.</p></div></div>
+  <div class="cv-mid"><div><h2 class="cv-h">Nossa experiência no mercado</h2>
+      <div class="cv-stats"><div><b>20+</b><strong>Anos de atuação</strong><span>Experiência consolidada no mercado brasileiro desde 2005</span></div>
+        <div><b>17+</b><strong>Grandes parceiros</strong><span>Fornecedor de confiança para redes premium</span></div>
+        <div><b>30M+</b><strong>Sacolas produzidas</strong><span>Impacto positivo para o meio ambiente</span></div></div></div>
+    <div class="side"><img src="assets/brand/capa-linha.jpg" alt=""></div></div>
+  <div class="cv-prod"><h2 class="cv-h">Nossos produtos</h2><div class="cv-cards">
+    <div><img src="assets/brand/prod-rafia.jpg" alt=""><b>Sacolas de ráfia M e G</b><span>45 × 40 × 20 cm · 36 L<br>40 × 35 × 20 cm · 28 L<br>ou sob medida</span></div>
+    <div><img src="assets/brand/prod-carrinho.jpg" alt=""><b>Carrinho de compras</b><span>95 × 36 × 30 cm<br>Praticidade e conforto para as compras</span></div>
+    <div><img src="assets/brand/prod-termica.jpg" alt=""><b>Sacola térmica</b><span>33 × 33 × 20 cm<br>Mantém quente ou frio por até 4 horas</span></div></div></div>
+  <div class="cv-ft"><span>Ânima Verde · ecobags sob medida para o seu negócio</span><span>www.animaverde.com.br · comercial@animaverde.com.br</span></div>
+  </div>`;}
+function comCapa(){return capa()+v1(2,2);}
+
+/* ---- validação do que chega do Tracker ---- */
+const str=(v,max=300)=>String(v??'').slice(0,max);
+function parse(c){
+  if(!c||typeof c!=='object'||!Array.isArray(c.opcoes)||!c.opcoes.length||c.opcoes.length>6)return null;
+  const opcoes=c.opcoes.map(o=>({embarque:str(o&&o.embarque,80),itens:(o&&Array.isArray(o.itens)?o.itens:[]).slice(0,6).map(i=>({
+    size:['L','M','S','T'].includes(i&&i.size)?i.size:'',descricao:str(i&&i.descricao,120),qty:Math.max(0,Math.round(N(i&&i.qty))),
+    artes:Math.min(4,Math.max(1,Math.round(N(i&&i.artes)||1))),precoComCBS:N(i&&i.precoComCBS)}))})).filter(o=>o.itens.length);
+  if(!opcoes.length)return null;
+  const em=new Date(c.emissao),va=new Date(c.validade);
+  return {codigo:str(c.codigo,40),emissao:isNaN(em)?new Date():em,validade:isNaN(va)?new Date(Date.now()+15*864e5):va,
+    cliente:str(c.cliente,120),contato:str(c.contato,160),local:str(c.local,80),projeto:str(c.projeto,200),
+    lead:str(c.lead||'Sacola reutilizável em ráfia, sob medida para a sua marca.',400),
+    specs:(Array.isArray(c.specs)?c.specs:[]).slice(0,6).map(x=>[str(x&&x[0],40),str(x&&x[1],200)]),
+    cond:(Array.isArray(c.cond)?c.cond:[]).slice(0,12).map(x=>[str(x&&x[0],40),str(x&&x[1],300)]),opcoes};
+}
+function render(){const root=document.getElementById('root');
+  if(!Q){root.innerHTML='<div class="pg" style="display:grid;place-items:center;color:#5A6573;font-size:12pt">Abra esta proposta pelo Tracker: Preços 2027 → Cotação → Gerar PDF.</div>';return;}
+  const f=document.getElementById('sel-fmt').value;root.innerHTML=f==='capa'?comCapa():v1();document.title=`${Q.codigo} · ${Q.cliente}`;}
+window.addEventListener('message',ev=>{if(ev.origin!==location.origin||ev.source!==window.opener)return;const m=ev.data;if(!m||m.type!=='fgl-proposta')return;
+  const q=parse(m.cotacao);if(!q)return;Q=q;if(m.formato==='capa'||m.formato==='1p')document.getElementById('sel-fmt').value=m.formato;render();});
+document.getElementById('sel-fmt').value=new URLSearchParams(location.search).get('formato')==='capa'?'capa':'1p';
+render();
+if(window.opener)window.opener.postMessage({type:'fgl-proposta-ready'},location.origin);
+</script></body></html>

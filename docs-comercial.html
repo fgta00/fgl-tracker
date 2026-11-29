@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Ânima Verde · Documentos comerciais</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#1d2a24;--ink2:#56645d;--bd:#cfd8d2;--zebra:#f4f7f5}
+*{box-sizing:border-box}body{margin:0;background:#dfe4e1;color:var(--ink);font-family:'Montserrat','IBM Plex Sans',Arial,Helvetica,sans-serif}
+.toolbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ccc;display:flex;gap:10px;align-items:center;padding:10px 20px;font-size:13px;flex-wrap:wrap}
+.toolbar b{margin-right:auto}.toolbar select,.toolbar button{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #bbb;background:#fff}.toolbar button.pri{background:var(--av);color:#fff;border-color:var(--av)}
+.sheet{background:#fff;margin:18px auto;box-shadow:0 6px 30px #0002;position:relative;overflow:hidden;break-after:page}
+.sheet.land{width:297mm;height:210mm;padding:9mm 10mm 8mm}.sheet.port{width:210mm;height:297mm;padding:0 0 22mm}
+[contenteditable]{outline:0}[contenteditable]:hover{background:#fffbe0}
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* ---------- TABELA DE PREÇOS ---------- */
+.t-head{display:grid;grid-template-columns:52mm 1fr 70mm;gap:6mm;align-items:start}
+.t-head img.logo{height:15mm}.t-title{font-size:15pt;font-weight:800;color:var(--av);margin:0;line-height:1.15}
+.t-sub{font-size:8.5pt;color:var(--ink2);margin-top:1mm}.t-badge{display:inline-block;background:var(--av);color:#fff;font-size:8pt;font-weight:700;padding:1mm 2.5mm;border-radius:2mm;margin-top:1.5mm}
+.t-contact{font-size:7.5pt;line-height:1.45;text-align:right;color:var(--ink2)}.t-contact b{color:var(--ink);font-size:8.5pt}
+.t-notes{margin:3mm 0 3mm;padding:2mm 3mm;background:var(--av-l);border-radius:2mm;font-size:7.4pt;line-height:1.45;columns:2;column-gap:8mm}
+.t-notes div{break-inside:avoid}
+.t-grid{display:grid;gap:3.5mm}.t-grid.c4{grid-template-columns:repeat(4,1fr)}.t-grid.c3{grid-template-columns:repeat(3,1fr)}
+.blk{border:1px solid var(--bd);border-radius:2mm;overflow:hidden;font-size:8pt}
+.blk h3{margin:0;background:var(--av);color:#fff;font-size:8.6pt;padding:1.6mm 2mm;line-height:1.2}.blk h3 small{display:block;font-weight:500;font-size:7.4pt;opacity:.9}
+.blk .spec{padding:1.2mm 2mm;color:var(--ink2);line-height:1.35;border-bottom:1px solid var(--bd);min-height:11mm}
+.blk .cap{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;border-bottom:1px solid var(--bd);background:#fafbfa}
+.blk .cap div{padding:1mm 0;line-height:1.2}.blk .cap span{display:block;font-size:6.4pt;color:var(--ink2)}
+table.pt{width:100%;border-collapse:collapse}table.pt th{background:var(--av2);color:#fff;font-weight:600;font-size:7.4pt;padding:1.3mm .5mm;line-height:1.15}
+table.pt td{padding:1.35mm 1mm;text-align:right;border-top:1px solid #e6ebe8}table.pt td:first-child{text-align:left;font-weight:700}
+table.pt tr:nth-child(even) td{background:var(--zebra)}table.pt td.na{color:#b5beb9;text-align:center}
+.blk .ext{padding:1.2mm 2mm;color:var(--ink2);font-size:6.8pt;line-height:1.35;border-top:1px solid var(--bd)}
+.t-foot{position:absolute;left:10mm;right:10mm;bottom:6mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:6.6pt;color:var(--ink2)}
+.t-foot img{height:16mm;border-radius:1mm}
+@page{margin:0}
+@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;box-shadow:none}[contenteditable]:hover{background:none}
+ *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
+</style></head><body>
+<div class="toolbar">
+  <b>Ânima Verde · Documentos comerciais</b>
+  <select id="sel-doc" onchange="DOCS.render()">
+    <option value="tabela-br">Tabela de preços — Brasil</option>
+    <option value="tabela-fob">Tabela de preços — FOB Ásia</option>
+  </select>
+  <button class="pri" onclick="window.print()">Imprimir / Salvar PDF</button>
+</div>
+<div id="root"></div>
+<script>
+'use strict';
+/* Recebe a tabela publicada (só preços) do precos.html via postMessage {type:'fgl-docs-comercial', doc, tabela}.
+   Aceita mensagens só da janela que abriu esta página e da mesma origem. Sem dados, mostra um aviso. */
+const DOCS = (() => {
+  const BRAND = {
+    logoVerde: 'assets/brand/logo-verde.png', fotos: ['assets/brand/fotos-rafia.jpg'],
+    contato: { nome: 'Danielle Gédeon', cargo: 'Gerente Comercial', whats: '+55 21 99252 4023',
+               email: 'comercial@animaverde.com.br', site: 'www.animaverde.com.br' }
+  };
+  let state = { doc: 'tabela-br', tabela: null };
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const brl = (v, d = 2) => v == null ? '–' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const usd = (v, d = 3) => v == null ? '–' : 'US$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const num = v => Number(v).toLocaleString('pt-BR');
+  const pct = v => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+  const hoje = () => new Date();
+  const dataBR = d => d.toLocaleDateString('pt-BR');
+  const mesAno = d => d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '').toUpperCase();
+
+  const COND_BR = [
+    'Preço unitário em reais, por tamanho, com cilindros e amostra de cada arte incluídos.',
+    'ICMS (4%) incluído. Página 1: preços com CBS/IBS; página 2: sem CBS/IBS (acrescentados na nota fiscal).',
+    'Pagamento: 40% no pedido, 30% na entrega e o restante em 30 dias.',
+    'Frete: a combinar.',
+    'Prazo de entrega: 14 a 16 semanas, a partir da aprovação do layout virtual e do recebimento do sinal.',
+    'Preços referenciais, sujeitos a reajuste em função do câmbio, do frete e da arte da sacola.',
+    'Mínimo de 10.000 unidades por arte. Pedidos com vários tamanhos no mesmo embarque: solicitar cotação (geralmente mais barato).'
+  ];
+  const COND_FOB = [
+    'Preço unitário em US$ FOB Haiphong (Vietnã), com cilindros e amostra de cada arte incluídos.',
+    'Prazo FOB: amostra em média 2 semanas; produção em massa de 6 a 8 semanas.',
+    'Pagamento: 35% adiantado, 65% contra cópia do BL e CI.',
+    'Preços referenciais, sujeitos a reajuste em função da arte da sacola.',
+    'Mínimo de 10.000 unidades por arte.'
+  ];
+
+  // ---------------------------------------------------------------- TABELA
+  function blocoTamanho(t, modo) {
+    const val = c => !c ? '<td class="na">—</td>' :
+      `<td class="money">${modo === 'fob' ? Number(c.fobUSD).toLocaleString('pt-BR', { minimumFractionDigits: 3 }) : brl(modo === 'com' ? c.comCBS : c.semCBS)}</td>`;
+    const rows = t.linhas.map(l => `<tr><td>${num(l.qty)}</td>${l.cols.map(val).join('')}</tr>`).join('');
+    const ext = (t.extras || []).map(e => `${esc(e.nome)}: ${modo === 'fob' ? 'sob consulta' : '+ ' + brl(e.brl) + ' / sacola'}`).join('<br>');
+    return `<section class="blk">
+      <h3>${esc(t.nome)} <small>${esc(t.medidas)} · caixa ${num(t.unCaixa)} un</small></h3>
+      <div class="spec" contenteditable>${(t.specs || []).map(esc).join('<br>')}</div>
+      <div class="cap"><div>${num(t.capacidade["20'"])}<span>caixas · 20'</span></div><div>${num(t.capacidade["40'"])}<span>caixas · 40'</span></div><div>${num(t.capacidade["40'HC"])}<span>caixas · 40'HC</span></div></div>
+      <table class="pt"><thead><tr><th>${modo === 'fob' ? 'Qtd · US$/un' : 'Qtd'}</th><th>1 arte</th><th>2 artes</th><th>3 artes</th><th>4 artes</th></tr></thead><tbody>${rows}</tbody></table>
+      ${ext ? `<div class="ext">Extras:<br>${ext}</div>` : ''}
+    </section>`;
+  }
+  function paginaTabela(modo) {
+    const T = state.tabela, d = new Date(T.geradoEm);
+    const fob = modo === 'fob';
+    const titulo = fob ? 'TABELA DE PREÇOS · RÁFIA · FOB ÁSIA (US$)' : 'TABELA DE PREÇOS · SACOLAS EM RÁFIA · BRASIL';
+    const badge = fob ? 'US$ · FOB Haiphong (Vietnã)' : modo === 'com'
+      ? `R$ · COM CBS/IBS incluídos (${pct(T.aliqCBS + T.aliqIBS)} sobre o preço sem ICMS)` : 'R$ · SEM CBS/IBS (acrescentados na nota fiscal)';
+    const notas = (fob ? COND_FOB : COND_BR).map((n, i) => `<div>${i + 1}. ${esc(n)}</div>`).join('');
+    const c = BRAND.contato;
+    const ncol = T.tamanhos.length >= 4 ? 'c4' : 'c3';
+    return `<div class="sheet land">
+      <div class="t-head">
+        <img class="logo" src="${BRAND.logoVerde}" alt="Ânima Verde">
+        <div><h2 class="t-title">${titulo}</h2>
+          <div class="t-sub">Emitida em ${dataBR(d)} · ${fob ? '' : 'câmbio de referência US$ 1 = ' + brl(T.cambio).replace('R$ ', 'R$ ') + ' · '}preços por unidade</div>
+          <span class="t-badge">${badge}</span></div>
+        <div class="t-contact"><b>${esc(c.nome)}</b> · ${esc(c.cargo)}<br>WhatsApp ${esc(c.whats)}<br>${esc(c.email)}<br>${esc(c.site)}</div>
+      </div>
+      <div class="t-notes" contenteditable>${notas}</div>
+      <div class="t-grid ${ncol}">${T.tamanhos.map(t => blocoTamanho(t, modo)).join('')}</div>
+      <div class="t-foot"><span>Ânima Verde · ecobags sob medida para o seu negócio · tabela gerada pelo FGL Tracker</span>
+        <img src="${BRAND.fotos[0]}" alt=""></div>
+    </div>`;
+  }
+
+  // ---------------------------------------------------------------- VALIDAÇÃO DO QUE CHEGA DO TRACKER
+  const okTabela = t => t && Array.isArray(t.tamanhos) && t.tamanhos.every(x => x && Array.isArray(x.linhas) && x.capacidade)
+    && isFinite(t.cambio) && isFinite(t.aliqCBS) && isFinite(t.aliqIBS) && t.geradoEm;
+
+  function render() {
+    state.doc = document.getElementById('sel-doc').value;
+    const root = document.getElementById('root');
+    if (!state.tabela) { root.innerHTML = '<div class="sheet land" style="display:grid;place-items:center;color:#56645d;font-size:14px">Abra este documento pelo Tracker: Preços 2027 → Tabela de preços → PDF.</div>'; return; }
+    if (state.doc === 'tabela-fob') root.innerHTML = paginaTabela('fob');
+    else root.innerHTML = paginaTabela('com') + paginaTabela('sem');
+    document.title = 'Tabela de preços Ânima Verde ' + mesAno(new Date(state.tabela.geradoEm));
+  }
+
+  window.addEventListener('message', ev => {
+    if (ev.origin !== location.origin || ev.source !== window.opener) return;
+    const m = ev.data;
+    if (!m || m.type !== 'fgl-docs-comercial' || !okTabela(m.tabela)) return;
+    state.tabela = m.tabela;
+    if (m.doc === 'tabela-br' || m.doc === 'tabela-fob') document.getElementById('sel-doc').value = m.doc;
+    render();
+  });
+
+  const q = new URLSearchParams(location.search).get('doc');
+  if (q === 'tabela-br' || q === 'tabela-fob') document.getElementById('sel-doc').value = q;
+  render();
+  if (window.opener) window.opener.postMessage({ type: 'fgl-docs-comercial-ready' }, location.origin);
+  return { render, state };
+})();
+</script>
+</body></html>

@@ -1,0 +1,81 @@
+# Preços 2027 — versão final para uso pessoal
+
+O Tracker continua hospedado no GitHub Pages. Abra o endereço, entre com sua conta e trabalhe de qualquer computador. O Mac não precisa estar ligado.
+
+## Instalação simples
+
+1. No Supabase, abra o **SQL Editor**, cole o conteúdo completo de `supabase/INSTALAR_PRECOS_2027.sql` e execute. Ele reúne as três migrations, em uma transação, cria/atualiza as regras e preserva cotações e versões existentes. Também pode ser usado se o pacote imediatamente anterior já foi instalado.
+2. Confirme o resultado com `select user_id, role from public.pricing_team;`. O instalador associa `fred@animaverde.com.br` ao papel `fred` se essa conta já existir em Auth. Se seu login usa outro e-mail, associe o UUID correto no SQL Editor; não crie outra conta.
+3. Envie o conteúdo de `github/` do pacote para a raiz do repositório, preservando as pastas. Não envie o ZIP nem a pasta `github` como subpasta. Aguarde a publicação do GitHub Pages.
+4. No Tracker, faça login e abra **Preços 2027** (`precos.html?v=4`). Na primeira configuração: **Premissas → Importar JSON → Salvar rascunho → Publicar tabela**. Se as premissas já estiverem salvas, não precisa importar de novo.
+5. Crie uma cotação, espere **Salvo no Supabase**, entre com a mesma conta em outro navegador/computador e confira.
+
+A Edge Function **não é necessária para Fred**: seu simulador calcula no navegador com as premissas autorizadas. Não há nova `pricing-publish` para implantar. Só implante `pricing-quote` quando houver vendedores.
+
+O instalador único é para o fluxo manual pelo SQL Editor. As migrations individuais ficam no repositório para histórico/integração; não execute ambas as formas nem reaplique migrations antigas isoladamente. O instalador não registra histórico no Supabase CLI. Se você já usa migrações automáticas via CLI, integre o histórico antes de rodá-las.
+
+Se instalou os quatro patches originais anteriores ao patch único revisado, compare sua base antes de substituir arquivos. Não apague dados nem faça reset destrutivo.
+
+## Uso diário
+
+- **Premissas/custos:** salvos no Supabase apenas ao clicar em **Salvar rascunho**. Entrando como Fred em outro computador, eles são carregados automaticamente.
+- **Publicar tabela:** monta a tabela no navegador e envia à RPC. O banco reconstrói a parte pública com uma lista explícita de campos e tipos permitidos, incluindo objetos internos. As faixas públicas são derivadas das quantidades da própria tabela. As partes pública e privada são gravadas juntas ou nenhuma é gravada. As versões são imutáveis para usuários.
+- **Cotações:** salvamento automático, após 700 ms sem edição, de cliente, contato, projeto, abertura, validade, condições, parcelas, opções e formato do PDF. Aguarde **Salvo no Supabase** antes de fechar.
+- **Retomar:** a cotação mais recente abre automaticamente. A lista permite reabrir até 100 mais recentes; **＋ Nova** cria outra. O código sugerido tem sufixo identificador e continua editável; não é numeração fiscal sequencial.
+- **Cada conta vê suas cotações:** Fred não recebe acesso automático às propostas de vendedores. Para uso pessoal, basta sua conta.
+- **Falha:** aparece **Não salvo**, o conteúdo permanece na tela e há opção para tentar novamente. Não há cópia automática das novas cotações em localStorage.
+- **Conflito:** se outro dispositivo já salvou uma revisão, a tela bloqueia a sobrescrita. Recarregar pede confirmação antes de descartar alterações locais.
+- **Rascunho antigo:** o botão **Importar rascunho deste navegador**, quando disponível, cria uma nova cotação a partir das opções antigas vinculadas à conta. O original é preservado. Campos que a versão antiga nunca salvou não podem ser recuperados.
+
+## Dados privados
+
+`fgl-precos-privado/` fica fora do repositório. Contém o JSON para a primeira importação e os dados privados de testes/backup. Não precisa acompanhar o computador usado no dia a dia.
+
+Os dois arquivos `engine.js` continuam só com fórmulas e exigem premissas explícitas. Custos de fornecedor e margens ficam em `pricing_config` e `pricing_published_private`, acessíveis somente a Fred. Os vendedores recebem apenas informações comerciais.
+
+`pricing_quotes` recebe somente campos comerciais, opções, preços de venda, quantidades, artes, embarque e versão. A projeção ocorre no navegador e novamente no banco: `direta`, `encomenda`, `custoEfetivo`, `margem` e outros campos desconhecidos são descartados, inclusive em importações antigas.
+
+A projeção elimina campos indevidos; ela não recalcula os preços no servidor nem impede que Fred escreva manualmente um valor em um campo comercial permitido. Para uso pessoal isso preserva a simplicidade e a paridade do motor.
+
+## Acesso e segurança
+
+- `pricing_team` associa o papel ao UUID do usuário, nunca ao e-mail do JWT. Só SQL/service role altera a equipe. A conta Meta Reviewer é excluída por UUID.
+- Fred lê/edita premissas e publica. O time lê preços publicados; cada usuário lê suas próprias cotações por RLS.
+- A RPC de cotação define proprietário, revisão e data no servidor. Não permite escrita direta de `anon`/`authenticated` nas cotações nem sobrescrita de revisão antiga.
+- Na saída/troca de conta, a tela recarrega e descarta o estado. Premissas não vão para localStorage.
+- `?demo=1` é explícito, somente em memória, sem Supabase e sem localStorage. Para testes, use HTTP: `python3 -m http.server 8000`, depois `http://localhost:8000/precos.html?demo=1` e importe o JSON privado.
+- Documentos recebem dados apenas da janela que os abriu e da mesma origem; textos são escapados. Use HTTP/GitHub Pages, não `file://`.
+- A migration de fechamento também higieniza os JSONs públicos e cotações já existentes pelo mesmo filtro, preservando os identificadores.
+
+## Edge Function — só quando houver vendedores
+
+`supabase functions deploy pricing-quote --no-verify-jwt`
+
+A função valida o JWT do usuário no código, confere a equipe, bloqueia o Reviewer e devolve só preços. Aceita POST/OPTIONS, CORS para `https://fgta00.github.io` e `Cache-Control: no-store`.
+
+As chaves são lidas nesta ordem: `JSON.parse(SUPABASE_SECRET_KEYS).default`, `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. JSON inválido/valor ausente permite a alternativa compatível; sem chave válida, responde 503. Nunca imprime a chave. Chave secreta fica só no servidor.
+
+Formato confirmado em 29/11/2026 na documentação oficial: https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys . Confirme as variáveis no projeto antes do deploy.
+
+## Testes executados em 29/11/2026
+
+- **1.075/1.075** verificações de paridade e lista de campos. Os cálculos continuam iguais; a diferença na contagem substitui o teste vazio por verificações reais em raiz, tamanhos, capacidades, extras, linhas e células.
+- **31 verificações de banco**, PostgreSQL via PGlite com `auth.uid()` simulado: RLS, Fred/vendedor/Reviewer/conta externa, publicação atômica, versões imutáveis, campos aninhados descartados, tipos indevidos rejeitados, propriedade/revisão das cotações e escrita direta negada.
+- **19 verificações da Edge** com backend simulado: prioridade/alternativas de chave, respostas de autenticação/permissão, métodos, CORS, no-store e resposta sem custos.
+- Interface Chromium com backend simulado: restauração em outro navegador, formulário e opções, PDF após restauração, múltiplas cotações, contas distintas, conflito, falha/repetição, importação antiga e demo sem armazenamento.
+- Os dois `engine.js` permanecem idênticos e não foram alterados nesta atualização. Patch completo conferido por aplicação em checkout isolado da base fornecida.
+
+### Como repetir
+
+```sh
+PRICING_PRIVATE_DIR=~/fgl-precos-privado node tests/pricing-parity.test.mjs
+PRICING_PRIVATE_DIR=~/fgl-precos-privado node tests/pricing-edge-security.cjs
+PRICING_PRIVATE_DIR=~/fgl-precos-privado node tests/pricing-security-db.cjs
+PRICING_PRIVATE_DIR=~/fgl-precos-privado node tests/pricing-quotes.browser.cjs
+```
+
+Os testes adicionais precisam de Node 24 (stripTypeScriptTypes), PGlite e Playwright/Chromium instalados fora do repositório. Aceitam os caminhos pelas variáveis `PGLITE_MODULE`, `PLAYWRIGHT_MODULE`, `CHROMIUM_PATH` e `CHROMIUM_ARGS_MODULE`. Nenhum teste inclui dados privados.
+
+### Conferência no projeto real antes de usar
+
+Nada foi publicado ou executado no Supabase real por Codex. Após instalar, confira login, papel Fred, salvar/carregar premissas, publicar, gerar PDF e recuperar cotação em outro navegador. Se houver vendedores, teste também acesso restrito e a Edge Function no gateway real.
