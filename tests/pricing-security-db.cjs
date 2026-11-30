@@ -25,8 +25,14 @@ try {
  assert.equal((await as('seller',"update pricing_published set payload='{}' returning *")).length,0);assert.equal((await as('fred','delete from pricing_published returning *')).length,0);checks+=2;
  // Validate the JSON scalar types too: costs hidden in a permitted scalar must be rejected.
  const nested=structuredClone(pub);nested.tabela.cambio={custo:1};await denied('fred','select * from pricing_publish($1::jsonb,$2::jsonb)',[nested,draft]);
+ // Condições de pagamento: nomes e parcelas passam; qualquer objeto dentro das parcelas é recusado.
+ assert.equal(payload.tabela.condicao,pub.tabela.condicao);assert.deepEqual(payload.tabela.condicoes,pub.tabela.condicoes);checks+=2;
+ const badCond=structuredClone(pub);badCond.tabela.condicoes[0].parcelas[0][1]={margem:0.3};await denied('fred','select * from pricing_publish($1::jsonb,$2::jsonb)',[badCond,draft]);
+ const extraCond=structuredClone(pub);extraCond.tabela.condicoes[0].taxa=0.04;await as('fred','select * from pricing_publish($1::jsonb,$2::jsonb)',[extraCond,draft]);checks++;
+ assert(!/taxa/.test(JSON.stringify((await as('seller','select payload from pricing_published order by versao desc limit 1'))[0].payload)));checks++;
+ quote.fields['q-condicao']='60 dias após a entrega';quote.opts[0].condicao='60 dias após a entrega';
  const qid='00000000-0000-0000-0000-000000000100';await as('fred','select pricing_save_quote($1,0,$2::jsonb)',[qid,quote]);
- const stored=(await as('fred','select payload from pricing_quotes where id=$1',[qid]))[0].payload;assert(!/custo|direta|encomenda|margem/.test(JSON.stringify(stored)));checks++;
+ const stored=(await as('fred','select payload from pricing_quotes where id=$1',[qid]))[0].payload;assert(!/custo|direta|encomenda|margem/.test(JSON.stringify(stored)));checks++;assert.equal(stored.fields['q-condicao'],'60 dias após a entrega');assert.equal(stored.opts[0].condicao,'60 dias após a entrega');checks+=2;
  assert.equal((await as('seller','select * from pricing_quotes')).length,0);checks++;await denied('seller','select pricing_save_quote($1,1,$2::jsonb)',[qid,quote]);await denied('seller','select pricing_save_quote($1,0,$2::jsonb)',[qid,quote]);
  await as('fred','select pricing_save_quote($1,1,$2::jsonb)',[qid,quote]);await denied('fred','select pricing_save_quote($1,1,$2::jsonb)',[qid,quote]);assert.equal((await as('fred','select revision from pricing_quotes where id=$1',[qid]))[0].revision,2);checks++;
  await denied('fred',"update pricing_quotes set revision=100 where id=$1",[qid]);

@@ -3,12 +3,11 @@
 <title>FGL · Preços 2027 — Simulador, Tabela e Cotação</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/dist/umd/supabase.js"></script>
-<script src="assets/pricing/engine.js?v=2"></script>
+<script src="assets/pricing/engine.js?v=3"></script>
 <style>
 :root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#172438;--ink2:#5b6676;--bd:#d6dde3;--bg:#f3f5f7;--card:#fff;--red:#b42318;--amb:#b54708}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',Arial,sans-serif}
-.tracker-shell{position:sticky;top:0;z-index:5}.tracker-main-nav{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 18px;background:#0e2c43;color:#fff}.tracker-brand{font-weight:700;font-size:16px;margin-right:18px;color:#fff;text-decoration:none}.tracker-main-link{align-self:stretch;display:flex;align-items:center;padding:0 16px;border-bottom:3px solid transparent;font-size:12px;font-weight:700;letter-spacing:.5px;color:#9aabba;text-decoration:none}.tracker-main-link:hover{color:#fff}.tracker-main-link.active{color:#fff;border-bottom-color:#4dbbfa}.tracker-main-nav .sp{flex:1}.tracker-main-nav #who{color:#cbd6df;font-size:12px}
-header{position:static;background:var(--av);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 18px}
+header{position:sticky;top:0;z-index:5;background:var(--av);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 18px}
 header .logo{font-weight:700;margin-right:14px}header button.tab{background:none;border:0;color:#cfe3d7;font:inherit;font-weight:600;padding:8px 12px;border-radius:6px;cursor:pointer}
 header button.tab.active{background:#ffffff22;color:#fff}header .sp{flex:1}header a{color:#cfe3d7;font-size:12px;text-decoration:none;margin-left:10px}
 #who{font-size:12px;color:#cfe3d7}
@@ -24,7 +23,7 @@ textarea{width:100%;min-height:60px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.kpi{background:var(--av-l);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:18px}.kpi span{font-size:12px;color:var(--ink2)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--av-l);color:var(--av)}.tag.warn{background:#fef0c7;color:var(--amb)}
-.fred{display:none}body.is-fred .fred{display:revert}body.is-fred .card.fred,body.is-fred div.fred{display:block}body.is-fred .tracker-main-link.fred{display:flex}
+.fred{display:none}body.is-fred .fred{display:revert}body.is-fred .card.fred,body.is-fred div.fred{display:block}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
 .prem-grid label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;border-bottom:1px dashed #e3e7ea;padding:3px 0}
 .prem-sec{grid-column:1/-1;font-weight:700;color:var(--av);margin-top:8px}
@@ -34,23 +33,14 @@ textarea{width:100%;min-height:60px}
 @media(max-width:820px){.grid2{grid-template-columns:1fr}}
 </style></head>
 <body>
-<div class="tracker-shell">
-<nav class="tracker-main-nav" aria-label="Menu principal do Tracker">
-  <a class="tracker-brand" href="precificacao.html">🌿 FGL</a>
-  <a class="tracker-main-link active" href="precos.html?v=5" aria-current="page">PREÇOS 2027</a>
-  <a class="tracker-main-link" href="precificacao.html">PROD BR</a>
-  <a class="tracker-main-link fred" href="index.html">PROD ASIA</a>
-  <span class="sp"></span><span id="who"></span>
-</nav>
-<header aria-label="Preços 2027">
+<header>
   <span class="logo">🌿 FGL · Preços 2027</span>
   <button class="tab active" data-pane="sim">Simulador / Mix</button>
   <button class="tab" data-pane="tab">Tabela de preços</button>
   <button class="tab" data-pane="cot">Cotação</button>
   <button class="tab fred" data-pane="prem">Premissas</button>
-  <span class="sp"></span>
+  <span class="sp"></span><span id="who"></span><a href="precificacao.html">← PROD BR</a>
 </header>
-</div>
 <main>
 <div id="gate" class="card" style="display:none"></div>
 <div id="demo-banner" class="card" style="display:none;background:#fef0c7;border-color:#f5c56b"><b>MODO DEMONSTRAÇÃO</b> — nada é salvo nem enviado ao Supabase. Importe o JSON privado de premissas em “Premissas” para testar.</div>
@@ -60,7 +50,7 @@ textarea{width:100%;min-height:60px}
   <div class="card"><h2>Embarque</h2>
     <p class="hint">Informe quantidade e nº de artes por tamanho. Tudo no mesmo embarque: frete e despesas fixas são rateados por volume (CBM). Mínimo recomendado de 10.000 un por arte.</p>
     <table id="sim-in"><thead><tr><th>Tamanho</th><th>Quantidade</th><th>Artes</th><th>Faixa de preço</th><th>Caixas</th><th>CBM</th></tr></thead><tbody></tbody></table>
-    <div class="row" style="margin-top:10px"><button class="btn pri" onclick="SIM.calc()">Calcular</button><button class="btn" onclick="SIM.toQuote()">＋ Usar na cotação</button><span class="grow"></span><span id="sim-status" class="hint"></span></div>
+    <div class="row" style="margin-top:10px"><label class="hint">Pagamento do cliente <select id="sim-cond"></select></label><button class="btn pri" onclick="SIM.calc()">Calcular</button><button class="btn" onclick="SIM.toQuote()">＋ Usar na cotação</button><span class="grow"></span><span id="sim-status" class="hint"></span></div>
   </div>
   <div class="card"><h2>Resultado</h2><div class="kpis" id="sim-kpis"></div>
     <table id="sim-out" style="margin-top:12px"></table>
@@ -93,7 +83,7 @@ textarea{width:100%;min-height:60px}
       <p><b>Texto de abertura do produto</b> (aparece na proposta)<br><textarea id="q-visao">Sacola reutilizável em ráfia, sob medida para a sua marca.</textarea></p>
     </div>
     <div class="card"><h2>Condições</h2>
-      <p><b>Pagamento</b> (% do total) — sinal <input id="q-p1" type="number" value="40" style="width:60px">% · entrega <input id="q-p2" type="number" value="30" style="width:60px">% · 30 dias <input id="q-p3" type="number" value="30" style="width:60px">%</p>
+      <p><b>Condição de pagamento</b> <select id="q-condicao"></select><br><span class="hint" id="q-cond-hint">Os preços das opções dependem desta condição (custo do capital).</span> <button class="btn" id="q-recalc" hidden onclick="COT.recalc()">Recalcular opções para esta condição</button></p>
       <p><b>Condições</b> (uma por linha, no formato “Item: descrição”; pagamento e validade entram sozinhos)<br><textarea id="q-cond" style="min-height:110px">Prazo de entrega: 14 a 16 semanas após aprovação da arte e pagamento do sinal.
 Amostra física: 15 a 20 dias após aprovação da arte.
 Frete: A combinar.
@@ -115,6 +105,7 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
       <button class="btn" onclick="PREM.save()">Salvar rascunho</button><button class="btn pri" onclick="PREM.publish()">Publicar tabela</button></div>
     <p class="hint">Só você vê e edita (salvo no Supabase, nunca no navegador). “Publicar” gera a tabela que o time comercial usa (sem custos) e congela as premissas daquela versão.</p>
     <div class="prem-grid" id="prem-grid"></div></div>
+  <div class="card fred"><h2>Margem por faixa e custo do capital</h2><p class="hint">Margem pela quantidade total do pedido, lucro mínimo por pedido e custo do dinheiro empatado até o cliente pagar (juros simples sobre o saldo negativo do pedido). Com “Margem por faixa” = 0 e taxa = 0, o resultado é idêntico à planilha.</p><div class="prem-grid" id="cap-grid"></div><div id="faixas-grid" style="margin-top:10px"></div></div>
   <div class="card fred"><h2>Cotações do fornecedor (Thuan · US$/un FOB e amostra US$)</h2><div id="quotes-grid"></div></div>
   <div class="card fred"><h2>Validação contra a planilha</h2><p class="hint">Confira com a planilha Excel (aba Tabela Interna, linha M 80.000). <span id="prem-check"></span></p></div>
 </section>

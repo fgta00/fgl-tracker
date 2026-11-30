@@ -73,18 +73,33 @@ const DB = {
   }
 };
 const PRICER = {
-  async mix(itens) {
+  async mix(itens, condicao) {
     if (isFred()) {
       if (!ST.draft) throw new Error('carregue as premissas primeiro');
-      return { local: true, res: E.calcEmbarque(itens, ST.draft.premissas, ST.draft.catalogo) };
+      return { local: true, res: E.calcEmbarque(itens, ST.draft.premissas, ST.draft.catalogo, { condicao }) };
     }
-    const { data, error } = await supa.functions.invoke('pricing-quote', { body: { itens } });
+    const { data, error } = await supa.functions.invoke('pricing-quote', { body: { itens, condicao } });
     if (error) throw new Error((data && data.error) || error.message || 'erro no servidor');
     if (!data || !Array.isArray(data.itens) || data.versao == null) throw new Error('resposta inesperada do servidor');
+    if (condicao && data.condicao !== condicao) throw new Error('o servidor ainda não calcula por condição de pagamento — peça ao Fred para atualizar a função pricing-quote');
     return { local: false, res: data };
   }
 };
 const pubPrem = () => (ST.pub && ST.pub.premissasPublicas) || null;
+/* ════════ CONDIÇÕES DE PAGAMENTO ════════ */
+const normDraft = d => ({ premissas: Object.assign(clone(E.NEUTROS), d.premissas), catalogo: d.catalogo });
+const condLista = () => isFred() && ST.draft ? Object.entries(ST.draft.premissas.CondicoesPgto || E.CONDICOES).map(([nome, parcelas]) => ({ nome, parcelas }))
+  : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicoes) || Object.entries(E.CONDICOES).map(([nome, parcelas]) => ({ nome, parcelas })));
+const condPadrao = () => isFred() && ST.draft ? ST.draft.premissas.CondicaoPadrao : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao);
+const pctTxt = x => (Math.round(x * 1000) / 10).toLocaleString('pt-BR') + '%';
+function descreverCondicao(nome) {
+  const c = condLista().find(x => x.nome === nome); if (!c) return nome;
+  return c.parcelas.map(([pct, base, d]) => pctTxt(pct) + ' ' + (base === 'P' ? (d ? `${d} dias após o pedido` : 'no pedido') : (d ? `${d} dias após a entrega` : 'na entrega'))).join(' · ') + '.';
+}
+function fillCondSelects() {
+  const opts = condLista().map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.nome === condPadrao() ? ' (tabela)' : ''}</option>`).join('');
+  for (const id of ['sim-cond', 'q-condicao']) { const el = $(id), v = el.value; el.innerHTML = opts; el.value = condLista().some(c => c.nome === v) ? v : condPadrao(); }
+}
 const fatorAtual = local => local ? E.fatorCBS(ST.draft.premissas) : (ST.pub && ST.pub.tabela.fatorCBS);
 
 /* ════════ SIMULADOR ════════ */
@@ -117,10 +132,19 @@ const SIM = { last: null,
     const it = SIM.items().filter(i => i.qty > 0); if (!it.length) return toast('Informe ao menos uma quantidade');
     for (const i of it) if (i.qty / i.artes < 10000) toast(`Atenção: ${i.size} com menos de 10.000 un por arte`);
     try {
-      const { local, res } = await PRICER.mix(it);
+      const condicao = $('sim-cond').value;
+      const { local, res } = await PRICER.mix(it, condicao);
       if (!local && ST.pub && res.versao !== ST.pub.versao) { ST.pub = await DB.loadPublished(); TAB.render(); toast('Tabela atualizada para a versão ' + res.versao); }
-      SIM.last = { res, local, versao: local ? 'rascunho' : res.versao, fator: local ? fatorAtual(true) : res.fatorCBS }; SIM.render();
+      SIM.last = { res, local, condicao, versao: local ? 'rascunho' : res.versao, fator: local ? fatorAtual(true) : res.fatorCBS }; SIM.render();
     } catch (e) { toast('Não foi possível calcular: ' + (e.message || e)); }
+  },
+  kpisCapital(res) {
+    const rs = res.itens.map(i => ({ i, r: i.rota === 'DIRETA' ? i.direta : i.encomenda })).filter(x => x.r.financeiro);
+    if (!rs.length) return '';
+    const custo = rs.reduce((s, x) => s + x.r.financeiro.custo, 0), pico = rs.reduce((s, x) => s + x.r.financeiro.picoCaixa, 0);
+    const capDias = rs.reduce((s, x) => s + x.r.financeiro.capitalDias, 0), lucro = rs.reduce((s, x) => s + x.i.qty * x.r.lucro, 0);
+    return `<div class="kpi"><b>${brl(custo, 0)}</b><span>custo do capital no pedido</span></div><div class="kpi"><b>${brl(pico, 0)}</b><span>pico de caixa empatado</span></div>` +
+      (capDias > 0 ? `<div class="kpi"><b>${num(lucro / (capDias / 365) * 100, 0)}% a.a.</b><span>retorno sobre o capital empatado</span></div>` : '');
   },
   render() {
     const { res, local, fator } = SIM.last, L = res.embarque;
@@ -129,20 +153,22 @@ const SIM = { last: null,
     $('sim-kpis').innerHTML = `<div class="kpi"><b>${esc(L.descricao)}</b><span>${num(L.cbm, 1)} CBM · ocupação ${num(L.ocupacaoUltimo * 100)}%</span></div>
       <div class="kpi"><b>${brl(tot)}</b><span>valor do pedido c/ CBS/IBS · ${local ? 'premissas em rascunho' : 'tabela versão ' + esc(SIM.last.versao)}</span></div>` +
       (local ? `<div class="kpi"><b>${brl(res.itens.reduce((s, i) => s + (i.rota === 'DIRETA' ? i.direta : i.encomenda).desembolso, 0), 0)}</b><span>desembolso (rota escolhida)</span></div>
-      <div class="kpi"><b>${brl(res.itens.reduce((s, i) => s + i.qty * (i.rota === 'DIRETA' ? i.direta : i.encomenda).lucro, 0), 0)}</b><span>lucro líquido estimado</span></div>` : '');
-    const fredCols = local ? '<th>Direta</th><th>Encomenda</th><th>Rota</th><th>Custo efetivo</th><th>Margem</th>' : '';
+      <div class="kpi"><b>${brl(res.itens.reduce((s, i) => s + i.qty * (i.rota === 'DIRETA' ? i.direta : i.encomenda).lucro, 0), 0)}</b><span>lucro líquido estimado</span></div>` + SIM.kpisCapital(res) : '') +
+      `<div class="kpi"><b>${esc(SIM.last.condicao)}</b><span>condição de pagamento</span></div>`;
+    const fredCols = local ? '<th>Direta</th><th>Encomenda</th><th>Rota</th><th>Custo efetivo</th><th>Capital/un</th><th>Margem</th>' : '';
     $('sim-out').innerHTML = `<thead><tr><th>Tamanho</th><th>Qtd</th><th>Artes</th><th>Faixa</th>${fredCols}<th>Preço s/ CBS/IBS</th><th>Preço c/ CBS/IBS</th><th>Por caixa c/ CBS/IBS</th><th>Total c/ CBS/IBS</th></tr></thead><tbody>` +
       rows.map(({ i, sem, com }) => { const r = local ? (i.rota === 'DIRETA' ? i.direta : i.encomenda) : null;
         return `<tr><td><b>${esc(i.size)}</b></td><td class="mono">${num(i.qty)}</td><td>${num(i.artes)}</td><td class="mono">${num(i.faixa)}</td>` +
-          (local ? `<td class="mono">${brl(i.direta.preco, 4)}</td><td class="mono">${brl(i.encomenda.preco, 4)}</td><td><span class="tag">${esc(i.rota)}</span></td><td class="mono">${brl(r.custoEfetivo, 4)}</td><td class="mono">${num(r.margem * 100, 1)}%</td>` : '') +
+          (local ? `<td class="mono">${brl(i.direta.preco, 4)}</td><td class="mono">${brl(i.encomenda.preco, 4)}</td><td><span class="tag">${esc(i.rota)}</span></td><td class="mono">${brl(r.custoEfetivo, 4)}</td><td class="mono">${brl(r.custoFinanceiroUn || 0, 4)}</td><td class="mono">${num(r.margem * 100, 1)}%${r.pisoAplicado ? ' <span class="tag warn">piso</span>' : ''}</td>` : '') +
           `<td class="mono">${brl(sem)}</td><td class="mono"><b>${brl(com)}</b></td><td class="mono">${brl(com * i.unCaixa)}</td><td class="mono">${brl(com * i.qty)}</td></tr>`; }).join('') + '</tbody>';
     $('sim-note').textContent = 'Mudou a quantidade de algum tamanho? Recalcule — frete e despesas fixas mudam.';
   },
   toQuote() {
     if (!COT.ready) return toast('Aguarde o carregamento das cotações');
     if (!SIM.last) return toast('Calcule o embarque primeiro');
-    const { res, fator, versao } = SIM.last;
-    COT.opts.push({ titulo: res.itens.length > 1 ? 'Mix ' + res.itens.map(i => i.size + ' ' + num(i.qty / 1000) + 'k').join(' + ') : `${res.itens[0].size} ${num(res.itens[0].qty)} un`,
+    const { res, fator, versao, condicao } = SIM.last;
+    if (condicao !== $('q-condicao').value) toast('Atenção: a cotação está com outra condição de pagamento — use “Recalcular opções”.');
+    COT.opts.push({ condicao, titulo: res.itens.length > 1 ? 'Mix ' + res.itens.map(i => i.size + ' ' + num(i.qty / 1000) + 'k').join(' + ') : `${res.itens[0].size} ${num(res.itens[0].qty)} un`,
       embarque: res.embarque.descricao, versao,
       itens: res.itens.map(i => { const sem = r2(i.preco); return { size: i.size, descricao: COT.desc(i.size), qty: i.qty, artes: i.artes, precoSemCBS: sem, precoComCBS: r2(sem * fator) }; }) });
     COT.render(); show('cot'); toast('Opção adicionada à cotação');
@@ -154,7 +180,7 @@ const TAB = { mode: 'com',
   render() {
     const P = ST.pub; if (!P) { $('tab-body').innerHTML = '<p class="hint">Nenhuma tabela publicada ainda.</p>'; $('tab-ver').textContent = ''; return; }
     $('tab-ver').textContent = 'versão ' + P.versao;
-    $('tab-info').textContent = `Publicada em ${new Date(P.publicadoEm).toLocaleString('pt-BR')} · câmbio US$ 1 = ${brl(P.tabela.cambio)} · CBS/IBS ${num((P.tabela.aliqCBS + P.tabela.aliqIBS) * 100, 1)}% sobre o preço sem ICMS · faixa = quantidade igual ou imediatamente abaixo do pedido.`;
+    $('tab-info').textContent = `Publicada em ${new Date(P.publicadoEm).toLocaleString('pt-BR')} · câmbio US$ 1 = ${brl(P.tabela.cambio)} · CBS/IBS ${num((P.tabela.aliqCBS + P.tabela.aliqIBS) * 100, 1)}% sobre o preço sem ICMS · faixa = quantidade igual ou imediatamente abaixo do pedido · preços para pagamento “${P.tabela.condicao || 'padrão'}”; outras condições: calcular no Simulador ou na Cotação.`;
     const m = TAB.mode;
     $('tab-body').innerHTML = P.tabela.tamanhos.map(t => `<h3 style="margin:14px 0 6px">${esc(t.nome)} · ${esc(t.medidas)} <span class="hint">caixa ${num(t.unCaixa)} un · 20': ${num(t.capacidade["20'"])} cx · 40': ${num(t.capacidade["40'"])} cx · 40'HC: ${num(t.capacidade["40'HC"])} cx</span></h3>
       <table class="ttab"><thead><tr><th>Quantidade</th><th>1 arte</th><th>2 artes</th><th>3 artes</th><th>4 artes</th></tr></thead><tbody>${t.linhas.map(l => `<tr><td class="mono">${num(l.qty)}</td>${l.cols.map(c => !c ? '<td class="na">—</td>' : `<td class="mono">${m === 'fob' ? usd(c.fobUSD) : brl(m === 'com' ? c.comCBS : c.semCBS)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
@@ -165,12 +191,12 @@ const TAB = { mode: 'com',
 /* ════════ COTAÇÃO ════════ */
 function commercialOptions(opts) {
   return (Array.isArray(opts) ? opts : []).map(o => ({
-    titulo: String(o.titulo || ''), embarque: String(o.embarque || ''), versao: typeof o.versao === 'number' ? o.versao : String(o.versao ?? ''),
+    titulo: String(o.titulo || ''), embarque: String(o.embarque || ''), condicao: String(o.condicao || ''), versao: typeof o.versao === 'number' ? o.versao : String(o.versao ?? ''),
     itens: (Array.isArray(o.itens) ? o.itens : []).map(i => ({ size: String(i.size || ''), descricao: String(i.descricao || ''),
       qty: Number(i.qty) || 0, artes: Number(i.artes) || 1, precoSemCBS: Number(i.precoSemCBS) || 0, precoComCBS: Number(i.precoComCBS) || 0 }))
   }));
 }
-const QUOTE_FIELDS = ['q-codigo', 'q-validade', 'q-cliente', 'q-contato', 'q-email', 'q-cidade', 'q-projeto', 'q-visao', 'q-p1', 'q-p2', 'q-p3', 'q-cond', 'q-fmt'];
+const QUOTE_FIELDS = ['q-codigo', 'q-validade', 'q-cliente', 'q-contato', 'q-email', 'q-cidade', 'q-projeto', 'q-visao', 'q-condicao', 'q-cond', 'q-fmt'];
 const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0, dirty: false, saving: null, timer: null, blocked: false, defaults: null,
   desc(size) { const p = SIM.catalog().produtos.find(x => x.size === size); return `${p.nome} · ${p.medidas}`; },
   busy(on) { document.querySelectorAll('#pane-cot input, #pane-cot textarea, #pane-cot select, #pane-cot button').forEach(el => { if (el.id !== 'q-retry') el.disabled = on; }); },
@@ -281,23 +307,48 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
       COT.blank(); COT.opts = commercialOptions(old.opts); COT.render(); await COT.flush();
     } catch (_) { toast('Não foi possível importar o rascunho antigo'); }
   },
-  addFromTable() {
+  /** Preço de uma opção na condição escolhida: tabela publicada (condição da tabela, 1 tamanho) ou cálculo do pedido. */
+  async priceOption(itens, condicao) {
+    if (itens.length === 1 && condicao === ((ST.pub && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao) && ST.pub) {
+      const { size, qty, artes } = itens[0];
+      const t = ST.pub.tabela.tamanhos.find(x => x.size === size); let l = t.linhas[0]; t.linhas.forEach(x => { if (x.qty <= qty) l = x; });
+      const c = l.cols[artes - 1]; if (!c) throw new Error(`com ${artes} artes o mínimo é ${num(10000 * artes)} un`);
+      return { embarque: c.embarque, versao: ST.pub.versao, itens: [{ size, descricao: COT.desc(size), qty, artes, precoSemCBS: c.semCBS, precoComCBS: c.comCBS }] };
+    }
+    const { local, res } = await PRICER.mix(itens.map(i => ({ size: i.size, qty: i.qty, artes: i.artes })), condicao);
+    const fator = local ? fatorAtual(true) : res.fatorCBS;
+    return { embarque: res.embarque.descricao, versao: local ? 'rascunho' : res.versao,
+      itens: res.itens.map(i => { const sem = r2(i.preco); return { size: i.size, descricao: COT.desc(i.size), qty: i.qty, artes: i.artes, precoSemCBS: sem, precoComCBS: r2(sem * fator) }; }) };
+  },
+  async addFromTable() {
     if (!COT.ready) return toast('Aguarde o carregamento das cotações');
-    if (!ST.pub) return toast('Nenhuma tabela publicada');
-    const size = $('q-size').value, qty = Math.round(+$('q-qty').value), artes = +$('q-artes').value;
+    if (!ST.pub && !isFred()) return toast('Nenhuma tabela publicada');
+    const size = $('q-size').value, qty = Math.round(+$('q-qty').value), artes = +$('q-artes').value, condicao = $('q-condicao').value;
     if (!Number.isSafeInteger(qty) || !Number.isInteger(artes) || artes < 1 || artes > 4 || qty < 10000 * artes) return toast(`Informe ao menos ${num(10000 * artes)} unidades para ${artes} arte(s)`);
-    const t = ST.pub.tabela.tamanhos.find(x => x.size === size); let l = t.linhas[0]; t.linhas.forEach(x => { if (x.qty <= qty) l = x; });
-    const c = l.cols[artes - 1]; if (!c) return toast(`Com ${artes} artes o mínimo é ${num(10000 * artes)} un`);
-    COT.opts.push({ titulo: `${size} ${num(qty)} un${artes > 1 ? ' · ' + artes + ' artes' : ''}`, embarque: c.embarque, versao: ST.pub.versao,
-      itens: [{ size, descricao: COT.desc(size), qty, artes, precoSemCBS: c.semCBS, precoComCBS: c.comCBS }] });
-    COT.render();
+    try {
+      const o = await COT.priceOption([{ size, qty, artes }], condicao);
+      COT.opts.push(Object.assign({ titulo: `${size} ${num(qty)} un${artes > 1 ? ' · ' + artes + ' artes' : ''}`, condicao }, o));
+      COT.render();
+    } catch (e) { toast('Não foi possível calcular: ' + (e.message || e)); }
+  },
+  async recalc() {
+    if (!COT.ready || !COT.opts.length) return;
+    const condicao = $('q-condicao').value; COT.busy(true);
+    try {
+      for (const o of COT.opts) Object.assign(o, await COT.priceOption(o.itens, condicao), { condicao });
+      COT.render(); toast('Opções recalculadas para: ' + condicao);
+    } catch (e) { toast('Não foi possível recalcular: ' + (e.message || e)); }
+    finally { COT.busy(false); }
   },
   remove(k) { if (!COT.ready) return; COT.opts.splice(k, 1); COT.render(); },
   render(save = true) {
     if (save) COT.changed();
     const box = $('q-opts');
+    const condAtual = $('q-condicao').value, diverge = COT.opts.some(o => o.condicao !== condAtual);
+    $('q-recalc').hidden = !diverge || !COT.opts.length;
+    $('q-cond-hint').textContent = diverge && COT.opts.length ? 'Há opções calculadas com outra condição de pagamento.' : 'Os preços das opções dependem desta condição (custo do capital).';
     if (!COT.opts.length) { box.innerHTML = '<p class="hint">Nenhuma opção ainda.</p>'; return; }
-    box.innerHTML = COT.opts.map((o, k) => `<div class="opt"><div class="row"><b>Opção ${String.fromCharCode(65 + k)}</b><span class="grow">${esc(o.titulo)}</span><span class="hint">${esc(o.embarque || '')} · tabela ${esc(o.versao ?? '')}</span><button class="btn" data-rm="${k}">Remover</button></div>
+    box.innerHTML = COT.opts.map((o, k) => `<div class="opt"><div class="row"><b>Opção ${String.fromCharCode(65 + k)}</b><span class="grow">${esc(o.titulo)}</span><span class="hint">${esc(o.embarque || '')} · tabela ${esc(o.versao ?? '')} · ${esc(o.condicao || 'condição não registrada')}</span><button class="btn" data-rm="${k}">Remover</button></div>
       <table><thead><tr><th>Item</th><th>Qtd</th><th>Artes</th><th>Unit. s/ CBS/IBS</th><th>Unit. c/ CBS/IBS</th><th>Total c/ CBS/IBS</th></tr></thead><tbody>${o.itens.map(i => `<tr><td>${esc(i.descricao)}</td><td class="mono">${num(i.qty)}</td><td>${num(i.artes)}</td><td class="mono">${brl(i.precoSemCBS)}</td><td class="mono"><b>${brl(i.precoComCBS)}</b></td><td class="mono">${brl(i.qty * i.precoComCBS)}</td></tr>`).join('')}</tbody></table></div>`).join('');
     box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => COT.remove(+b.dataset.rm));
   },
@@ -306,8 +357,8 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     if (!COT.opts.length) return toast('Adicione ao menos uma opção');
     const cat = SIM.catalog();
     const dias = +$('q-validade').value || 15, emissao = new Date(), validade = new Date(Date.now() + dias * 864e5);
-    const pct = ['q-p1', 'q-p2', 'q-p3'].map(id => Math.max(0, +$(id).value || 0)), rot = ['no pedido', 'na entrega', 'em 30 dias'];
-    const pag = pct.map((p, k) => p ? p + '% ' + rot[k] : '').filter(Boolean).join(' · ') + '.';
+    if (COT.opts.some(o => o.condicao !== $('q-condicao').value) && !confirm('Há opções calculadas com outra condição de pagamento. Gerar o PDF assim mesmo?')) return;
+    const pag = descreverCondicao($('q-condicao').value);
     const linhas = $('q-cond').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.indexOf(':'); return k > 0 ? [l.slice(0, k).trim(), l.slice(k + 1).trim()] : ['Observação', l]; });
     const ins = linhas.findIndex(c => /^frete/i.test(c[0])); const cond = linhas.slice(); cond.splice(ins >= 0 ? ins : cond.length, 0, ['Pagamento', pag]);
     cond.push(['Validade e câmbio', 'Proposta válida até ' + validade.toLocaleDateString('pt-BR') + '; preços sujeitos ao câmbio no fechamento do pedido.']);
@@ -331,7 +382,7 @@ const LABELS = [['Geral', [['Cambio', 'Câmbio US$→R$', 4], ['Seguro', 'Seguro
  ['Logística', [['CapLCL', 'Limite LCL (CBM)', 1], ['CapCtn20', "Cap. 20' (CBM)", 1], ['CapCtn40dry', "Cap. 40' (CBM)", 1], ['CapCtn40', "Cap. 40'HC (CBM)", 1], ['FreteLCL', 'Frete LCL US$/CBM', 2], ['Frete20', "Frete 20' US$", 2], ['Frete40', "Frete 40'HC US$", 2], ['THCctn', 'THC R$/ctn', 2], ['THCmin', 'THC LCL mín R$', 2], ['THCcbm', 'THC LCL R$/CBM', 2]]],
  ['Direta (RJ)', [['D_ArmLCL', 'Armazenagem LCL', 2], ['D_Arm20', "Armazenagem 20'", 2], ['D_Arm40', "Armazenagem 40'HC", 2], ['D_DevCtn', 'Dev. ctn US$', 2], ['D_TRS', 'TRS US$', 2], ['D_ISPS', 'ISPS US$', 2], ['D_Descons', 'Desconsol. US$', 2], ['D_Liber', 'Liberação US$', 2], ['D_Boleto', 'Boleto R$', 2], ['D_Mercante', 'Mercante R$', 2], ['D_OutrosAd', 'Outras aduaneiras R$', 2], ['D_Despach', 'Despachante R$', 2], ['D_FechCamb', 'Fech. câmbio US$', 2], ['D_Motoboy', 'Motoboy R$', 2], ['D_FretePorto', 'Frete porto→depósito R$', 2], ['D_OutrosNAd', 'Outras não aduaneiras R$', 2]]],
  ['Encomenda (trading SC)', [['E_ArmLCL', 'Armazenagem LCL', 2], ['E_ArmCtn', 'Armazenagem/ctn', 2], ['E_AFRMMfixo', 'AFRMM fixo', 2], ['E_Descons', 'Desconsolidação', 2], ['E_IOF', 'IOF', 2], ['E_AdValorem', 'Ad valorem (% CIF)', '%'], ['E_TaxaAdm', 'Taxa adm', 2], ['E_Pesagem', 'Pesagem', 2], ['E_DevVazio', 'Dev. vazio', 2], ['E_Picking', 'Picking R$/CBM', 2], ['E_Carreg', 'Carregamento', 2], ['E_Despach', 'Despachante', 2], ['E_Markup', 'Mark-up trading', '%'], ['E_ICMS', 'ICMS saída SC', '%'], ['E_Repasse', 'Repasse', '%'], ['E_FreteCtn', 'Frete SC→AV R$/ctn', 2], ['E_FreteLCL', 'Frete SC→AV R$/CBM LCL', 2]]],
- ['Venda AV', [['ICMSvenda', 'ICMS venda', '%'], ['Comissao', 'Comissão', '%'], ['MktPct', 'Marketing', '%'], ['CustoFixo', 'Custo fixo', '%'], ['IRCS', 'IRPJ+CSLL', '%'], ['FreteEntrega', 'Frete entrega R$/un', 4], ['Margem', 'MARGEM LÍQUIDA ALVO', '%'], ['SaldoCredor', 'Saldo credor ICMS (1/0)', 0], ['RealizICMS', '% crédito ICMS realizável', '%'], ['TaxaFin', 'Custo de capital a.a.', '%'], ['MesesICMS', 'Meses p/ realizar crédito', 0]]]];
+ ['Venda AV', [['ICMSvenda', 'ICMS venda', '%'], ['Comissao', 'Comissão', '%'], ['MktPct', 'Marketing', '%'], ['CustoFixo', 'Custo fixo', '%'], ['IRCS', 'IRPJ+CSLL', '%'], ['FreteEntrega', 'Frete entrega R$/un', 4], ['Margem', 'MARGEM LÍQUIDA ALVO', '%'], ['SaldoCredor', 'Saldo credor ICMS (1/0)', 0], ['RealizICMS', '% crédito ICMS realizável', '%'], ['TaxaFin', 'Taxa p/ valor presente do crédito ICMS (a.a.)', '%'], ['MesesICMS', 'Meses p/ realizar crédito', 0]]]];
 const PREM = {
   render() {
     if (!ST.draft) { $('prem-grid').innerHTML = '<p class="hint" style="grid-column:1/-1">Nenhuma premissa carregada. Use “Importar JSON” com o arquivo privado <b>premissas_precos_2027.json</b> e depois “Salvar rascunho”.</p>'; $('quotes-grid').innerHTML = ''; $('prem-check').textContent = ''; return; }
@@ -343,7 +394,24 @@ const PREM = {
     const C = ST.draft.catalogo;
     $('quotes-grid').innerHTML = C.produtos.map(p => `<h3 style="margin:10px 0 4px">${esc(p.size)} · ${esc(p.nome)} · ${esc(p.medidas)}</h3><table><thead><tr><th>Faixa (un)</th><th>FOB US$/un</th><th>Amostra US$</th></tr></thead><tbody>${(C.cotacoes[p.size] || []).map((t, i) => `<tr><td class="mono">${num(t[0])}</td><td><input type="number" step="0.001" value="${t[1]}" data-s="${esc(p.size)}" data-i="${i}" data-c="1"></td><td><input type="number" step="1" value="${t[2]}" data-s="${esc(p.size)}" data-i="${i}" data-c="2"></td></tr>`).join('')}</tbody></table>`).join('');
     $('quotes-grid').querySelectorAll('input[data-s]').forEach(el => el.addEventListener('input', () => { ST.draft.catalogo.cotacoes[el.dataset.s][+el.dataset.i][+el.dataset.c] = +el.value; PREM.dirty(); }));
+    PREM.renderCapital();
     PREM.check();
+  },
+  renderCapital() {
+    const P = ST.draft.premissas;
+    const campos = [['MargemPorFaixa', 'Margem por faixa (1 = ligada)', 0], ['PisoLucroPedido', 'Lucro mínimo por pedido (R$)', 2], ['TaxaCapitalMes', 'Custo do capital (% ao mês)', '%'],
+      ['FornSinal', 'Sinal ao fornecedor (% do FOB)', '%'], ['DiasEmbarque', 'Dias do pedido até o embarque', 0], ['DiasChegada', 'Dias até chegada/nacionalização', 0], ['DiasEntrega', 'Dias até a entrega ao cliente', 0]];
+    $('cap-grid').innerHTML = campos.map(([k, l, f]) => `<label>${esc(l)}<input type="number" step="any" data-k="${k}" data-f="${f}" value="${f === '%' ? +(P[k] * 100).toFixed(4) : P[k]}"></label>`).join('') +
+      `<label>Condição da tabela publicada<select id="prem-cond">${Object.keys(P.CondicoesPgto || E.CONDICOES).map(n => `<option ${P.CondicaoPadrao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    $('cap-grid').querySelectorAll('input[data-k]').forEach(el => el.addEventListener('input', () => PREM.set(el)));
+    $('prem-cond').onchange = e => { P.CondicaoPadrao = e.target.value; PREM.dirty(); fillCondSelects(); };
+    const fx = P.MargemFaixas || (P.MargemFaixas = []);
+    $('faixas-grid').innerHTML = `<table style="max-width:520px"><thead><tr><th>A partir de (un no pedido)</th><th>Margem líquida</th><th></th></tr></thead><tbody>${fx.map((r, k) =>
+      `<tr><td><input type="number" step="1000" min="0" value="${r[0]}" data-fx="${k}" data-c="0"></td><td><input type="number" step="0.5" value="${+(r[1] * 100).toFixed(4)}" data-fx="${k}" data-c="1"> %</td><td><button class="btn" data-fxdel="${k}">Remover</button></td></tr>`).join('')}</tbody></table>
+      <button class="btn" id="fx-add" style="margin-top:6px">＋ Faixa</button> <span class="hint">Sem faixas (ou “Margem por faixa” = 0), vale a margem líquida alvo da seção Venda AV.</span>`;
+    $('faixas-grid').querySelectorAll('input[data-fx]').forEach(el => el.addEventListener('input', () => { const v = +el.value; if (!isFinite(v)) return; fx[+el.dataset.fx][+el.dataset.c] = el.dataset.c === '1' ? v / 100 : v; PREM.dirty(); }));
+    $('faixas-grid').querySelectorAll('[data-fxdel]').forEach(b => b.onclick = () => { fx.splice(+b.dataset.fxdel, 1); PREM.renderCapital(); PREM.dirty(); });
+    $('fx-add').onclick = () => { const last = fx[fx.length - 1]; fx.push([last ? last[0] + 50000 : 0, last ? last[1] : P.Margem]); PREM.renderCapital(); PREM.dirty(); };
   },
   set(el) { const v = +el.value; if (!isFinite(v)) return; ST.draft.premissas[el.dataset.k] = el.dataset.f === '%' ? v / 100 : v; PREM.dirty(); },
   dirty() { $('prem-state').textContent = 'alterado — não salvo'; $('prem-state').className = 'tag warn'; PREM.check(); },
@@ -362,7 +430,7 @@ const PREM = {
       const pub = { tabela: E.tabelaPublica(E.tabelaPrecos(P, ST.draft.catalogo)), catalogoPublico: E.catalogoPublico(ST.draft.catalogo),
         premissasPublicas: { CapLCL: P.CapLCL, CapCtn20: P.CapCtn20, CapCtn40dry: P.CapCtn40dry, CapCtn40: P.CapCtn40, ICMSvenda: P.ICMSvenda, AliqCBS: P.AliqCBS, AliqIBS: P.AliqIBS } };
       ST.pub = await DB.publish(pub, { premissas: P, catalogo: ST.draft.catalogo });
-      TAB.render(); toast('Tabela publicada — versão ' + ST.pub.versao);
+      TAB.render(); fillCondSelects(); toast('Tabela publicada — versão ' + ST.pub.versao);
     } catch (e) { toast('Publicação NÃO concluída: ' + (e.message || e)); }
   },
   export() { if (!ST.draft) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ST.draft, null, 1)], { type: 'application/json' })); a.download = 'premissas_precos_2027.json'; a.click(); },
@@ -370,7 +438,7 @@ const PREM = {
     if (!f) return;
     f.text().then(t => { const d = JSON.parse(t); if (!d || !d.premissas || !d.catalogo) throw new Error('arquivo inválido');
       E.calcEmbarque([{ size: d.catalogo.produtos[0].size, qty: 10000 }], d.premissas, d.catalogo); // valida
-      ST.draft = d; PREM.render(); PREM.dirty(); SIM.init(); COT.init(); if (DEMO) { ST.pub = Object.assign({ versao: 'demo', publicadoEm: new Date().toISOString() }, { tabela: E.tabelaPublica(E.tabelaPrecos(d.premissas, d.catalogo)), catalogoPublico: E.catalogoPublico(d.catalogo) }); TAB.render(); } })
+      ST.draft = normDraft(d); PREM.render(); PREM.dirty(); fillCondSelects(); SIM.init(); COT.init(); if (DEMO) { ST.pub = Object.assign({ versao: 'demo', publicadoEm: new Date().toISOString() }, { tabela: E.tabelaPublica(E.tabelaPrecos(ST.draft.premissas, d.catalogo)), catalogoPublico: E.catalogoPublico(d.catalogo) }); TAB.render(); } })
       .catch(e => toast('Erro: ' + e.message));
   }
 };
@@ -408,15 +476,16 @@ async function boot() {
     const r = await supa.rpc('pricing_role');
     role = r.error ? null : r.data;
     $('who').textContent = user.email || '';
-    if (!role) return gate('<h2>Sem acesso ao módulo de preços</h2><p class="hint">Sua conta ainda não foi incluída no módulo. O Fred deve executar o SQL de liberação do comercial no Supabase.</p>');
+    if (!role) return gate('<h2>Sem acesso ao módulo de preços</h2><p class="hint">Peça ao Fred para incluir sua conta no time comercial.</p>');
   }
   document.body.classList.toggle('is-fred', isFred());
   $('app').style.display = 'block';
   try {
-    if (isFred() && !DEMO) { const d = await DB.loadDraft(); if (d && d.premissas) ST.draft = d; }
+    if (isFred() && !DEMO) { const d = await DB.loadDraft(); if (d && d.premissas) ST.draft = normDraft(d); }
     ST.pub = await DB.loadPublished();
   } catch (e) { toast('Erro ao carregar: ' + (e.message || e)); }
   if (isFred()) PREM.render();
+  fillCondSelects(); $('q-condicao').addEventListener('change', () => COT.render(false));
   SIM.init(); TAB.render(); await COT.init();
   if (isFred() && !ST.draft) show('prem');
 }

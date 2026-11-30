@@ -54,7 +54,8 @@ for (const file of ['fixture_saldo_credor.json', 'fixture_sem_saldo.json']) {
 // A tabela pública só pode carregar campos explicitamente permitidos, em todos os níveis.
 const pub = E.tabelaPublica(E.tabelaPrecos(read('fixture_saldo_credor.json').premissas, CAT));
 const keys = (o, allowed, ctx) => eq(Object.keys(o).sort().join(','), [...allowed].sort().join(','), ctx);
-keys(pub, ['geradoEm', 'cambio', 'fatorCBS', 'aliqCBS', 'aliqIBS', 'tamanhos'], 'raiz pública');
+keys(pub, ['geradoEm', 'cambio', 'fatorCBS', 'aliqCBS', 'aliqIBS', 'tamanhos', 'condicao', 'condicoes'], 'raiz pública');
+for (const c of pub.condicoes) { keys(c, ['nome', 'parcelas'], 'condição pública'); for (const x of c.parcelas) eq(x.length === 3 && typeof x[0] === 'number' && (x[1] === 'P' || x[1] === 'E') && typeof x[2] === 'number', true, 'parcela pública'); }
 for (const size of pub.tamanhos) {
   keys(size, ['size', 'nome', 'medidas', 'unCaixa', 'specs', 'extras', 'capacidade', 'linhas'], 'tamanho público');
   keys(size.capacidade, ["20'", "40'", "40'HC"], 'capacidade pública');

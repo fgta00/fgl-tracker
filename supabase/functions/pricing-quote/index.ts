@@ -82,11 +82,18 @@ Deno.serve(async (req) => {
     try { body = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
     const itens = validar(body, priv.payload.catalogo.produtos.map((p: { size: string }) => p.size));
     if (typeof itens === 'string') return json({ error: itens }, 400);
+    // condição de pagamento: só nomes conhecidos das premissas congeladas (ou a padrão)
+    const P = priv.payload.premissas;
+    const conds = Object.keys(P.CondicoesPgto || E.CONDICOES);
+    const cRaw = (body as { condicao?: unknown }).condicao;
+    if (cRaw !== undefined && cRaw !== null && (typeof cRaw !== 'string' || !conds.includes(cRaw))) return json({ error: 'condição de pagamento inválida' }, 400);
+    const condicao = typeof cRaw === 'string' ? cRaw : undefined;
 
     // 4) cálculo e resposta SEM custos (lista explícita de campos)
-    const r = E.calcEmbarque(itens, priv.payload.premissas, priv.payload.catalogo);
+    const r = E.calcEmbarque(itens, P, priv.payload.catalogo, { condicao });
     return json({
       versao: pub.versao,
+      condicao: r.condicao,
       fatorCBS: pub.payload.tabela.fatorCBS,
       embarque: { cbm: r.embarque.cbm, descricao: r.embarque.descricao, ocupacaoUltimo: r.embarque.ocupacaoUltimo },
       itens: r.itens.map((i: Record<string, number | string>) => ({
