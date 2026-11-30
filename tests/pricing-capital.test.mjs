@@ -46,8 +46,10 @@ ok(!pisoBaixo.pisoAplicado && pisoBaixo.preco === semPiso.preco, 'piso baixo nã
 // 4) Custo do capital por condição de pagamento
 const CAP = { TaxaCapitalMes: 0.04 };
 const precos = {};
-for (const c of ['100% antecipado', 'AV padrão 40/30/30', '30 dias após a entrega', '60 dias após a entrega', '90 dias após a entrega']) {
-  const it = calc(M80, CAP, { condicao: c }).itens[0].encomenda;
+const C90 = { condicao: '90 dias após a entrega', parcelas: [[1, 'E', 90]] };
+for (const c of ['100% antecipado', '70/30', 'AV padrão 50/50', '50/30/20', '40/30/30', C90]) {
+  const it = calc(M80, CAP, typeof c === 'string' ? { condicao: c } : c).itens[0].encomenda;
+  if (typeof c !== 'string') { precos[c.condicao] = it; continue; }
   precos[c] = it;
   near(it.margem, BASE.Margem, 1e-9, `margem mantida com capital (${c})`);
   ok(it.financeiro && it.financeiro.custo >= 0 && isFinite(it.preco), `fluxo válido (${c})`);
@@ -55,8 +57,10 @@ for (const c of ['100% antecipado', 'AV padrão 40/30/30', '30 dias após a entr
 }
 ok(precos['100% antecipado'].financeiro.custo === 0, 'antecipado: sem capital empatado');
 ok(precos['100% antecipado'].preco === calc(M80, {}).itens[0].encomenda.preco, 'antecipado: preço igual ao sem capital');
-const ordem = ['100% antecipado', 'AV padrão 40/30/30', '30 dias após a entrega', '60 dias após a entrega', '90 dias após a entrega'];
-for (let k = 1; k < ordem.length; k++) ok(precos[ordem[k]].preco > precos[ordem[k - 1]].preco, `prazo maior → preço maior (${ordem[k]})`);
+const ordem = ['100% antecipado', '70/30', 'AV padrão 50/50', '50/30/20', '40/30/30', '90 dias após a entrega'];
+// prazo maior nunca baixa o preço; empata quando o saldo do pedido já está positivo antes da parcela extra
+for (let k = 1; k < ordem.length; k++) ok(precos[ordem[k]].preco >= precos[ordem[k - 1]].preco - 1e-12, `prazo maior → preço maior ou igual (${ordem[k]})`);
+ok(precos['70/30'].preco > precos['100% antecipado'].preco && precos['40/30/30'].preco > precos['AV padrão 50/50'].preco && precos['90 dias após a entrega'].preco > precos['40/30/30'].preco, 'prazos claramente maiores sobem o preço');
 ok(precos['90 dias após a entrega'].financeiro.retornoAnual > 0, 'retorno anual calculado');
 
 // 5) Conferência manual do fluxo (juros simples sobre o saldo negativo)
@@ -76,14 +80,15 @@ erro = false; try { calc(M80, Object.assign({ CondicoesPgto: { X: [[0.5, 'P', 0]
 
 // 6b) Condição personalizada (negociação): 70% no pedido + 30% na entrega
 const p7030 = calc(M80, CAP, { condicao: 'Sinal 70/30', parcelas: [[0.7, 'P', 0], [0.3, 'E', 0]] }).itens[0].encomenda;
-ok(p7030.preco > precos['100% antecipado'].preco && p7030.preco < precos['AV padrão 40/30/30'].preco, '70/30 fica entre antecipado e 40/30/30');
+ok(Math.abs(p7030.preco - precos['70/30'].preco) < 1e-12, '70/30 personalizada = 70/30 da lista');
+ok(calc(M80, CAP, { condicao: 'AV padrão 40/30/30' }).condicao === '40/30/30', 'nome antigo da condição é aceito');
 ok(calc(M80, CAP, { condicao: 'X', parcelas: [[0.7, 'P', 0], [0.3, 'E', 0]] }).condicao === 'X', 'nome da condição personalizada devolvido');
 for (const bad of [[[0.7, 'P', 0]], [[0.7, 'P', 0], [0.3, 'Z', 0]], [[1, 'E', -1]], [[1, 'E', 1.5]], [], 'x'])
   { let e2 = false; try { calc(M80, CAP, { condicao: 'X', parcelas: bad }); } catch (e) { e2 = true; } ok(e2, 'parcelas inválidas recusadas ' + JSON.stringify(bad)); }
 
 // 7) Tabela publicada: condição padrão e lista de condições, sem margens
 const tab = E.tabelaPublica(E.tabelaPrecos(Object.assign({}, BASE, FX, CAP), CAT, { maxArtes: 1 }));
-ok(tab.condicao === 'AV padrão 40/30/30' && tab.condicoes.length >= 5, 'tabela informa a condição padrão');
+ok(tab.condicao === 'AV padrão 50/50' && tab.condicoes.length === 5, 'tabela informa a condição padrão');
 ok(!JSON.stringify(tab).includes('argem'), 'tabela pública sem margens');
 
 console.log(`${checks - fails}/${checks} verificações OK`);

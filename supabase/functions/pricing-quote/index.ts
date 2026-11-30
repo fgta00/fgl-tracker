@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
     if (typeof itens === 'string') return json({ error: itens }, 400);
     // condição de pagamento: só nomes conhecidos das premissas congeladas (ou a padrão)
     const P = priv.payload.premissas;
-    const conds = Object.keys(P.CondicoesPgto || E.CONDICOES);
+    const lista = P.CondicoesPgto || E.CONDICOES;
+    const conds = Object.keys(lista).concat(Object.keys(E.CONDICOES_ANTIGAS).filter(k => Object.prototype.hasOwnProperty.call(lista, E.CONDICOES_ANTIGAS[k])));
     const cRaw = (body as { condicao?: unknown }).condicao;
     const pRaw = (body as { parcelas?: unknown }).parcelas;
     let opts: { condicao?: string; parcelas?: unknown } = {};

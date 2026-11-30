@@ -88,7 +88,16 @@ const PRICER = {
 };
 const pubPrem = () => (ST.pub && ST.pub.premissasPublicas) || null;
 /* ════════ CONDIÇÕES DE PAGAMENTO ════════ */
-const normDraft = d => ({ premissas: Object.assign(clone(E.NEUTROS), d.premissas), catalogo: d.catalogo });
+const CONDS_ATE_NOV26 = ['AV padrão 40/30/30', '50% no pedido / 50% na entrega', '100% antecipado', '30 dias após a entrega', '60 dias após a entrega', '90 dias após a entrega', '30/60/90 dias após a entrega'];
+const condAtual = n => (E.CONDICOES_ANTIGAS[n] || n);
+function normDraft(d) {
+  const P = Object.assign(clone(E.NEUTROS), d.premissas);
+  // Rascunho salvo com a lista antiga (padrão de nov/2026, sem edição) → lista atual de condições.
+  const ks = Object.keys(P.CondicoesPgto || {});
+  if (ks.length === CONDS_ATE_NOV26.length && ks.every(k => CONDS_ATE_NOV26.includes(k))) { P.CondicoesPgto = clone(E.CONDICOES); P.CondicaoPadrao = E.NEUTROS.CondicaoPadrao; }
+  if (!P.CondicoesPgto[P.CondicaoPadrao]) P.CondicaoPadrao = P.CondicoesPgto[condAtual(P.CondicaoPadrao)] ? condAtual(P.CondicaoPadrao) : Object.keys(P.CondicoesPgto)[0];
+  return { premissas: P, catalogo: d.catalogo };
+}
 const condLista = () => isFred() && ST.draft ? Object.entries(ST.draft.premissas.CondicoesPgto || E.CONDICOES).map(([nome, parcelas]) => ({ nome, parcelas }))
   : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicoes) || Object.entries(E.CONDICOES).map(([nome, parcelas]) => ({ nome, parcelas })));
 const condPadrao = () => isFred() && ST.draft ? ST.draft.premissas.CondicaoPadrao : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao);
@@ -104,7 +113,7 @@ function descreverCondicao(nome) {
   return c.parcelas.map(([pct, base, d]) => pctTxt(pct) + ' ' + (base === 'P' ? (d ? `${d} dias após o pedido` : 'no pedido') : (d ? `${d} dias após a entrega` : 'na entrega'))).join(' · ') + '.';
 }
 function fillCondSelects() {
-  const opts = condLista().map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.nome === condPadrao() ? ' (tabela)' : ''}</option>`).join('');
+  const opts = condLista().map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.nome === condPadrao() ? ' (tabela)' : ''} — ${esc(parcTxt(c.parcelas))}</option>`).join('');
   for (const id of ['sim-cond', 'q-condicao']) {
     const el = $(id), v = el.value; el.innerHTML = opts + `<option value="${CUSTOM}">Personalizada (definir parcelas)…</option>`;
     el.value = condLista().some(c => c.nome === v) || v === CUSTOM ? v : condPadrao();
@@ -253,7 +262,10 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     const fields = payload && payload.fields || {};
     QUOTE_FIELDS.forEach(id => { $(id).value = typeof fields[id] === 'string' ? fields[id] : COT.defaults[id]; });
     COT.opts = commercialOptions(payload && payload.opts);
-    if ($('q-condicao').value === '' ) $('q-condicao').value = condPadrao();
+    const fq = (payload && payload.fields && payload.fields['q-condicao']) || '';
+    if ($('q-condicao').value === '' && fq) $('q-condicao').value = condAtual(fq);   // nomes antigos de condição
+    if ($('q-condicao').value === '') $('q-condicao').value = condPadrao();
+    COT.opts.forEach(o => { o.condicao = condAtual(o.condicao); });
     PARC.render(); COT.render(false);
   },
   async list() {
@@ -432,6 +444,36 @@ const LABELS = [['Geral', [['Cambio', 'Câmbio US$→R$', 4], ['Seguro', 'Seguro
  ['Direta (RJ)', [['D_ArmLCL', 'Armazenagem LCL', 2], ['D_Arm20', "Armazenagem 20'", 2], ['D_Arm40', "Armazenagem 40'HC", 2], ['D_DevCtn', 'Dev. ctn US$', 2], ['D_TRS', 'TRS US$', 2], ['D_ISPS', 'ISPS US$', 2], ['D_Descons', 'Desconsol. US$', 2], ['D_Liber', 'Liberação US$', 2], ['D_Boleto', 'Boleto R$', 2], ['D_Mercante', 'Mercante R$', 2], ['D_OutrosAd', 'Outras aduaneiras R$', 2], ['D_Despach', 'Despachante R$', 2], ['D_FechCamb', 'Fech. câmbio US$', 2], ['D_Motoboy', 'Motoboy R$', 2], ['D_FretePorto', 'Frete porto→depósito R$', 2], ['D_OutrosNAd', 'Outras não aduaneiras R$', 2]]],
  ['Encomenda (trading SC)', [['E_ArmLCL', 'Armazenagem LCL', 2], ['E_ArmCtn', 'Armazenagem/ctn', 2], ['E_AFRMMfixo', 'AFRMM fixo', 2], ['E_Descons', 'Desconsolidação', 2], ['E_IOF', 'IOF', 2], ['E_AdValorem', 'Ad valorem (% CIF)', '%'], ['E_TaxaAdm', 'Taxa adm', 2], ['E_Pesagem', 'Pesagem', 2], ['E_DevVazio', 'Dev. vazio', 2], ['E_Picking', 'Picking R$/CBM', 2], ['E_Carreg', 'Carregamento', 2], ['E_Despach', 'Despachante', 2], ['E_Markup', 'Mark-up trading', '%'], ['E_ICMS', 'ICMS saída SC', '%'], ['E_Repasse', 'Repasse', '%'], ['E_FreteCtn', 'Frete SC→AV R$/ctn', 2], ['E_FreteLCL', 'Frete SC→AV R$/CBM LCL', 2]]],
  ['Venda AV', [['ICMSvenda', 'ICMS venda', '%'], ['Comissao', 'Comissão', '%'], ['MktPct', 'Marketing', '%'], ['CustoFixo', 'Custo fixo', '%'], ['IRCS', 'IRPJ+CSLL', '%'], ['FreteEntrega', 'Frete entrega R$/un', 4], ['Margem', 'MARGEM LÍQUIDA ALVO', '%'], ['SaldoCredor', 'Saldo credor ICMS (1/0)', 0], ['RealizICMS', '% crédito ICMS realizável', '%'], ['TaxaFin', 'Taxa p/ valor presente do crédito ICMS (a.a.)', '%'], ['MesesICMS', 'Meses p/ realizar crédito', 0]]]];
+/* Condições de pagamento pré-definidas (Premissas): nome + parcelas; a padrão é a da tabela publicada. */
+const PREMC = { edit: null,
+  lista() { return ST.draft.premissas.CondicoesPgto; },
+  render() {
+    const L = PREMC.lista(), P = ST.draft.premissas;
+    if (PREMC.edit && !L[PREMC.edit]) PREMC.edit = null;
+    $('conds-grid').innerHTML = `<h3 style="margin:14px 0 6px">Condições de pagamento pré-definidas</h3><table style="max-width:820px"><thead><tr><th>Nome</th><th>Parcelas</th><th></th></tr></thead><tbody>${Object.entries(L).map(([n, ps]) =>
+      `<tr${n === PREMC.edit ? ' style="background:var(--av-l)"' : ''}><td><b>${esc(n)}</b>${n === P.CondicaoPadrao ? ' <span class="tag">tabela</span>' : ''}</td><td class="hint">${esc(parcTxt(ps))}</td>
+       <td style="white-space:nowrap"><button class="btn" data-cedit="${esc(n)}">Editar</button> ${n === P.CondicaoPadrao ? '' : `<button class="btn" data-cdel="${esc(n)}">Excluir</button>`}</td></tr>`).join('')}</tbody></table>
+      <div class="row" style="margin-top:6px"><button class="btn" id="cond-add">＋ Nova condição</button><span class="hint">A condição personalizada continua disponível no Simulador e na Cotação para casos específicos.</span></div>
+      <div id="cond-edit" ${PREMC.edit ? '' : 'hidden'} style="margin-top:10px"><label>Nome <input id="cond-nome" value="${esc(PREMC.edit || '')}" maxlength="60" style="width:260px"></label>
+      <select id="cond-sel" hidden><option value="${CUSTOM}" selected></option></select><div id="cond-box" style="margin-top:6px"></div></div>`;
+    $('conds-grid').querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => { PREMC.edit = b.dataset.cedit; PREMC.render(); });
+    $('conds-grid').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => {
+      if (!confirm('Excluir a condição “' + b.dataset.cdel + '”?')) return; delete L[b.dataset.cdel]; PREMC.changed(); });
+    $('cond-add').onclick = () => { let n = 'Nova condição', k = 2; while (L[n]) n = 'Nova condição ' + k++; L[n] = [[0.5, 'P', 0], [0.5, 'E', 0]]; PREMC.edit = n; PREMC.changed(); };
+    if (PREMC.edit) {
+      $('cond-nome').onchange = e => {
+        const novo = e.target.value.trim(), velho = PREMC.edit;
+        if (!novo || novo === CUSTOM || (novo !== velho && L[novo])) { toast('Nome vazio ou já existente'); e.target.value = velho; return; }
+        const ent = Object.entries(L).map(([n, ps]) => [n === velho ? novo : n, ps]);
+        for (const k of Object.keys(L)) delete L[k]; for (const [n, ps] of ent) L[n] = ps;
+        if (P.CondicaoPadrao === velho) P.CondicaoPadrao = novo; PREMC.edit = novo; PREMC.changed();
+      };
+      mkParc('cond-sel', 'cond-box', () => clone(L[PREMC.edit]), ps => { L[PREMC.edit] = ps; }, () => PREMC.changed()).render();
+    }
+  },
+  changed() { PREM.dirty(); PREMC.render(); fillCondSelects(); PREM.renderCondPadrao(); },
+  validar() { for (const [n, ps] of Object.entries(PREMC.lista())) { try { E.condicaoPersonalizada(ps); } catch (e) { throw new Error(`condição “${n}”: ${e.message.replace('Condição personalizada: ', '')}`); } } }
+};
 const PREM = {
   render() {
     if (!ST.draft) { $('prem-grid').innerHTML = '<p class="hint" style="grid-column:1/-1">Nenhuma premissa carregada. Use “Importar JSON” com o arquivo privado <b>premissas_precos_2027.json</b> e depois “Salvar rascunho”.</p>'; $('quotes-grid').innerHTML = ''; $('prem-check').textContent = ''; return; }
@@ -453,7 +495,8 @@ const PREM = {
     $('cap-grid').innerHTML = campos.map(([k, l, f]) => `<label>${esc(l)}<input type="number" step="any" data-k="${k}" data-f="${f}" value="${f === '%' ? +(P[k] * 100).toFixed(4) : P[k]}"></label>`).join('') +
       `<label>Condição da tabela publicada<select id="prem-cond">${Object.keys(P.CondicoesPgto || E.CONDICOES).map(n => `<option ${P.CondicaoPadrao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
     $('cap-grid').querySelectorAll('input[data-k]').forEach(el => el.addEventListener('input', () => PREM.set(el)));
-    $('prem-cond').onchange = e => { P.CondicaoPadrao = e.target.value; PREM.dirty(); fillCondSelects(); };
+    PREMC.render();
+    $('prem-cond').onchange = e => { P.CondicaoPadrao = e.target.value; PREM.dirty(); fillCondSelects(); PREMC.render(); };
     const fx = P.MargemFaixas || (P.MargemFaixas = []);
     $('faixas-grid').innerHTML = `<table style="max-width:520px"><thead><tr><th>A partir de (un no pedido)</th><th>Margem líquida</th><th></th></tr></thead><tbody>${fx.map((r, k) =>
       `<tr><td><input type="number" step="1000" min="0" value="${r[0]}" data-fx="${k}" data-c="0"></td><td><input type="number" step="0.5" value="${+(r[1] * 100).toFixed(4)}" data-fx="${k}" data-c="1"> %</td><td><button class="btn" data-fxdel="${k}">Remover</button></td></tr>`).join('')}</tbody></table>
@@ -462,11 +505,13 @@ const PREM = {
     $('faixas-grid').querySelectorAll('[data-fxdel]').forEach(b => b.onclick = () => { fx.splice(+b.dataset.fxdel, 1); PREM.renderCapital(); PREM.dirty(); });
     $('fx-add').onclick = () => { const last = fx[fx.length - 1]; fx.push([last ? last[0] + 50000 : 0, last ? last[1] : P.Margem]); PREM.renderCapital(); PREM.dirty(); };
   },
+  renderCondPadrao() { const P = ST.draft.premissas, el = $('prem-cond'); if (!el) return; el.innerHTML = Object.keys(P.CondicoesPgto).map(n => `<option ${P.CondicaoPadrao === n ? 'selected' : ''}>${esc(n)}</option>`).join(''); },
   set(el) { const v = +el.value; if (!isFinite(v)) return; ST.draft.premissas[el.dataset.k] = el.dataset.f === '%' ? v / 100 : v; PREM.dirty(); },
   dirty() { $('prem-state').textContent = 'alterado — não salvo'; $('prem-state').className = 'tag warn'; PREM.check(); },
   check() { try { const r = E.calcEmbarque([{ size: 'M', qty: 80000 }], ST.draft.premissas, ST.draft.catalogo).itens[0]; $('prem-check').textContent = `Agora: M 80.000 → Direta ${brl(r.direta.preco, 4)} · Encomenda ${brl(r.encomenda.preco, 4)}.`; } catch (e) { $('prem-check').textContent = 'Erro: ' + e.message; } },
   async save() {
     if (!ST.draft) return toast('Nada para salvar');
+    try { PREMC.validar(); } catch (e) { toast('Corrija antes de salvar — ' + e.message); return false; }
     try { await DB.saveDraft(ST.draft); $('prem-state').textContent = DEMO ? 'demonstração (não salvo)' : 'salvo'; $('prem-state').className = 'tag'; toast(DEMO ? 'Modo demonstração: nada foi salvo' : 'Rascunho salvo no Supabase'); return true; }
     catch (e) { toast('Erro ao salvar: ' + (e.message || e)); return false; }
   },

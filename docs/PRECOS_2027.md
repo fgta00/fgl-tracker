@@ -35,7 +35,9 @@ Tudo fica em **Premissas → Margem por faixa e custo do capital** e é salvo s�
 - **Lucro mínimo por pedido:** se o lucro líquido total do pedido ficar abaixo do valor, a margem sobe até atingi-lo (aparece a etiqueta “piso” no Simulador).
 - **Custo do capital (% ao mês):** juros simples sobre o saldo negativo do pedido, dia a dia: sinal ao fornecedor + cilindros no dia 0, saldo do FOB no embarque, impostos/frete/despesas na chegada, e entradas do cliente conforme a condição de pagamento (com comissão, marketing, custo fixo, IR/CS e ICMS da venda já descontados). O custo entra no preço e a margem é mantida sobre o novo preço. Use a taxa da **conta garantida (4% a.m.)**; cheque especial (15% a.m.) não deve ser fonte de financiamento de pedido.
 - **Prazos:** dias do pedido até embarque, chegada/nacionalização e entrega ao cliente; sinal ao fornecedor em % do FOB.
-- **Condição da tabela publicada:** a tabela do time comercial é calculada nessa condição (padrão “AV padrão 40/30/30”) e mostra o nome dela. As demais condições são calculadas por pedido.
+- **Condição da tabela publicada:** a tabela do time comercial é calculada nessa condição (padrão “AV padrão 50/50”) e mostra o nome dela. As demais condições são calculadas por pedido.
+
+**Condições pré-definidas** (Premissas → Condições de pagamento pré-definidas): AV padrão 50/50 (50% de sinal + 50% no recebimento), 70/30, 100% antecipado, 40/30/30 e 50/30/20 (as duas últimas com a última parcela 30 dias após a entrega). Dá para editar parcelas, renomear, excluir e criar novas; a condição da tabela não pode ser excluída. Salve e **publique** para os vendedores receberem a lista nova. Rascunhos com a lista antiga (até 30/11/2026) são convertidos automaticamente; cotações antigas com “AV padrão 40/30/30” passam a “40/30/30”.
 
 **Simulador:** escolha a condição antes de calcular. Para Fred aparecem custo do capital no pedido, pico de caixa empatado, retorno anualizado sobre o capital empatado e a coluna Capital/un.
 

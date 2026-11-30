@@ -3,7 +3,7 @@
 <title>FGL · Preços 2027 — Simulador, Tabela e Cotação</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/dist/umd/supabase.js"></script>
-<script src="assets/pricing/engine.js?v=4"></script>
+<script src="assets/pricing/engine.js?v=5"></script>
 <style>
 :root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#172438;--ink2:#5b6676;--bd:#d6dde3;--bg:#f3f5f7;--card:#fff;--red:#b42318;--amb:#b54708}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',Arial,sans-serif}
@@ -129,12 +129,12 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
       <button class="btn" onclick="PREM.save()">Salvar rascunho</button><button class="btn pri" onclick="PREM.publish()">Publicar tabela</button></div>
     <p class="hint">Só você vê e edita (salvo no Supabase, nunca no navegador). “Publicar” gera a tabela que o time comercial usa (sem custos) e congela as premissas daquela versão.</p>
     <div class="prem-grid" id="prem-grid"></div></div>
-  <div class="card fred"><h2>Margem por faixa e custo do capital</h2><p class="hint">Margem pela quantidade total do pedido, lucro mínimo por pedido e custo do dinheiro empatado até o cliente pagar (juros simples sobre o saldo negativo do pedido). Com “Margem por faixa” = 0 e taxa = 0, o resultado é idêntico à planilha.</p><div class="prem-grid" id="cap-grid"></div><div id="faixas-grid" style="margin-top:10px"></div></div>
+  <div class="card fred"><h2>Margem por faixa e custo do capital</h2><p class="hint">Margem pela quantidade total do pedido, lucro mínimo por pedido e custo do dinheiro empatado até o cliente pagar (juros simples sobre o saldo negativo do pedido). Com “Margem por faixa” = 0 e taxa = 0, o resultado é idêntico à planilha.</p><div class="prem-grid" id="cap-grid"></div><div id="faixas-grid" style="margin-top:10px"></div><div id="conds-grid"></div></div>
   <div class="card fred"><h2>Cotações do fornecedor (Thuan · US$/un FOB e amostra US$)</h2><div id="quotes-grid"></div></div>
   <div class="card fred"><h2>Validação contra a planilha</h2><p class="hint">Confira com a planilha Excel (aba Tabela Interna, linha M 80.000). <span id="prem-check"></span></p></div>
 </section>
 </div>
 </main>
 <div id="toast"></div>
-<script src="assets/pricing/precos-app.js?v=7"></script>
+<script src="assets/pricing/precos-app.js?v=8"></script>
 </body></html>

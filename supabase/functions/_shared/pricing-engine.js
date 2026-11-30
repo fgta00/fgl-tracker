@@ -20,20 +20,20 @@
   // JSON privado importado pelo Fred.
   // Condições de pagamento do cliente: [fração, base ('P' = pedido, 'E' = entrega), dias após a base]
   const CONDICOES = Object.freeze({
-    'AV padrão 40/30/30': [[0.4, 'P', 0], [0.3, 'E', 0], [0.3, 'E', 30]],
-    '50% no pedido / 50% na entrega': [[0.5, 'P', 0], [0.5, 'E', 0]],
+    'AV padrão 50/50': [[0.5, 'P', 0], [0.5, 'E', 0]],          // 50% de sinal + 50% no recebimento
+    '70/30': [[0.7, 'P', 0], [0.3, 'E', 0]],
     '100% antecipado': [[1, 'P', 0]],
-    '30 dias após a entrega': [[1, 'E', 30]],
-    '60 dias após a entrega': [[1, 'E', 60]],
-    '90 dias após a entrega': [[1, 'E', 90]],
-    '30/60/90 dias após a entrega': [[1 / 3, 'E', 30], [1 / 3, 'E', 60], [1 / 3, 'E', 90]]
+    '40/30/30': [[0.4, 'P', 0], [0.3, 'E', 0], [0.3, 'E', 30]],
+    '50/30/20': [[0.5, 'P', 0], [0.3, 'E', 0], [0.2, 'E', 30]]
   });
+  // Nomes antigos (até 30/11/2026) → atuais, para cotações e premissas salvas antes da troca.
+  const CONDICOES_ANTIGAS = Object.freeze({ 'AV padrão 40/30/30': '40/30/30', '50% no pedido / 50% na entrega': 'AV padrão 50/50' });
   const NEUTROS = Object.freeze({ CapLCL: 15, CapCtn20: 28, CapCtn40dry: 56, CapCtn40: 69, AliqIPI: 0, CBSnaBaseICMS: 0,
     // Margem por faixa, piso e custo do capital: DESLIGADOS por padrão (resultado idêntico à planilha).
     // Os valores reais ficam nas premissas privadas do Fred, nunca aqui.
     MargemPorFaixa: 0, MargemFaixas: [], PisoLucroPedido: 0, TaxaCapitalMes: 0,
     FornSinal: 0.3, DiasEmbarque: 63, DiasChegada: 98, DiasEntrega: 112,
-    CondicoesPgto: CONDICOES, CondicaoPadrao: 'AV padrão 40/30/30',
+    CondicoesPgto: CONDICOES, CondicaoPadrao: 'AV padrão 50/50',
     Rota: 'MELHOR', MinPorArte: 10000, AmostraPorArte: true });
   const OBRIGATORIAS = ['Cambio', 'Seguro', 'MargemFY', 'CilQtd', 'CilUSD', 'AliqII', 'AliqCBS', 'AliqIBS', 'ICMSimpRJ',
     'AliqAFRMM', 'Siscomex', 'FreteLCL', 'Frete20', 'Frete40', 'THCmin', 'THCcbm', 'THCctn',
@@ -113,8 +113,9 @@
   function condicao(P, opts) {
     // Condição específica de uma negociação: parcelas informadas na hora (ex.: 70% no pedido + 30% na entrega).
     if (opts && opts.parcelas != null) return condicaoPersonalizada(opts.parcelas, opts.condicao);
-    const nome = (opts && opts.condicao) || P.CondicaoPadrao;
     const lista = P.CondicoesPgto || CONDICOES;
+    let nome = (opts && opts.condicao) || P.CondicaoPadrao;
+    if (!lista[nome] && CONDICOES_ANTIGAS[nome] && lista[CONDICOES_ANTIGAS[nome]]) nome = CONDICOES_ANTIGAS[nome];
     const parcelas = lista[nome];
     if (!Array.isArray(parcelas) || !parcelas.length) throw new Error('Condição de pagamento desconhecida: ' + nome);
     const soma = parcelas.reduce((s, x) => s + x[0], 0);
@@ -348,6 +349,6 @@
     return { produtos: cat.produtos, faixas: Object.fromEntries(Object.entries(cat.cotacoes).map(([k, v]) => [k, v.map(t => t[0])])) };
   }
 
-  return { NEUTROS, OBRIGATORIAS, CONDICOES, condicao, condicaoPersonalizada, margemPedido, fluxoCaixa, calcEmbarque, tabelaPrecos, tabelaPublica, catalogoPublico, layout, faixa, precificar,
+  return { NEUTROS, OBRIGATORIAS, CONDICOES, CONDICOES_ANTIGAS, condicao, condicaoPersonalizada, margemPedido, fluxoCaixa, calcEmbarque, tabelaPrecos, tabelaPublica, catalogoPublico, layout, faixa, precificar,
            capacidadeCaixas, fatorCBS, realizEfetivo, version: '2027.3' };
 });
