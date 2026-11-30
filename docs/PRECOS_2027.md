@@ -41,6 +41,10 @@ Tudo fica em **Premissas → Margem por faixa e custo do capital** e é salvo s�
 
 **Cotação:** o campo **Condição de pagamento** substitui as três porcentagens. Cada opção guarda a condição com que foi calculada; ao trocar a condição aparece **Recalcular opções para esta condição**. A linha “Pagamento” do PDF é escrita a partir da condição. Cotações antigas abrem na condição padrão; as opções antigas aparecem como “condição não registrada” até serem recalculadas.
 
+**Condição personalizada:** no Simulador e na Cotação, escolha **Personalizada (definir parcelas)…** e monte até 6 parcelas (%, do pedido ou da entrega, dias depois), por exemplo 70% no pedido + 30% na entrega, ou o sinal em 1+2 (três parcelas do sinal a 0, 30 e 60 dias do pedido). A soma precisa dar 100%. O preço é recalculado pelo custo do capital dessa condição, as parcelas ficam salvas na cotação e a linha “Pagamento” do PDF sai delas. No Simulador as parcelas valem só na tela; ao usar “＋ Usar na cotação” numa cotação ainda sem opções, a cotação herda a condição do Simulador.
+
+**PDF editável:** na página da proposta, **✎ Editar texto** libera a edição direta de qualquer texto antes de imprimir/salvar o PDF; **Desfazer edições** volta ao gerado. As edições valem só para aquele PDF (não voltam para a cotação nem recalculam valores). Colar traz só texto simples.
+
 **Vendedores:** o cálculo em outras condições passa pela função `pricing-quote`. **Reimplante a função** com esta versão; se a função antiga continuar no ar, a tela recusa o resultado em vez de mostrar preço de outra condição. Depois de instalar, **publique a tabela de novo** para registrar a condição e a lista de condições.
 
 ## Dados privados

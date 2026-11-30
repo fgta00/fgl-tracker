@@ -3,7 +3,7 @@
 <title>FGL · Preços 2027 — Simulador, Tabela e Cotação</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/dist/umd/supabase.js"></script>
-<script src="assets/pricing/engine.js?v=3"></script>
+<script src="assets/pricing/engine.js?v=4"></script>
 <style>
 :root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#172438;--ink2:#5b6676;--bd:#d6dde3;--bg:#f3f5f7;--card:#fff;--red:#b42318;--amb:#b54708}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',Arial,sans-serif}
@@ -72,6 +72,7 @@ textarea{width:100%;min-height:60px}
     <p class="hint">Informe quantidade e nº de artes por tamanho. Tudo no mesmo embarque: frete e despesas fixas são rateados por volume (CBM). Mínimo recomendado de 10.000 un por arte.</p>
     <table id="sim-in"><thead><tr><th>Tamanho</th><th>Quantidade</th><th>Artes</th><th>Faixa de preço</th><th>Caixas</th><th>CBM</th></tr></thead><tbody></tbody></table>
     <div class="row" style="margin-top:10px"><label class="hint">Pagamento do cliente <select id="sim-cond"></select></label><button class="btn pri" onclick="SIM.calc()">Calcular</button><button class="btn" onclick="SIM.toQuote()">＋ Usar na cotação</button><span class="grow"></span><span id="sim-status" class="hint"></span></div>
+    <div id="sim-parc-box" hidden style="margin-top:10px"></div>
   </div>
   <div class="card"><h2>Resultado</h2><div class="kpis" id="sim-kpis"></div>
     <table id="sim-out" style="margin-top:12px"></table>
@@ -105,6 +106,7 @@ textarea{width:100%;min-height:60px}
     </div>
     <div class="card"><h2>Condições</h2>
       <p><b>Condição de pagamento</b> <select id="q-condicao"></select><br><span class="hint" id="q-cond-hint">Os preços das opções dependem desta condição (custo do capital).</span> <button class="btn" id="q-recalc" hidden onclick="COT.recalc()">Recalcular opções para esta condição</button></p>
+      <input type="hidden" id="q-parcelas" value=""><div id="q-parc-box" hidden></div>
       <p><b>Condições</b> (uma por linha, no formato “Item: descrição”; pagamento e validade entram sozinhos)<br><textarea id="q-cond" style="min-height:110px">Prazo de entrega: 14 a 16 semanas após aprovação da arte e pagamento do sinal.
 Amostra física: 15 a 20 dias após aprovação da arte.
 Frete: A combinar.
@@ -133,5 +135,5 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
 </div>
 </main>
 <div id="toast"></div>
-<script src="assets/pricing/precos-app.js?v=5"></script>
+<script src="assets/pricing/precos-app.js?v=7"></script>
 </body></html>

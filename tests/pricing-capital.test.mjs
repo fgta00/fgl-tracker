@@ -74,6 +74,13 @@ near(f.pico, 300, 1e-9, 'pico de caixa');
 let erro = false; try { calc(M80, CAP, { condicao: 'inexistente' }); } catch (e) { erro = true; } ok(erro, 'condição inexistente é recusada');
 erro = false; try { calc(M80, Object.assign({ CondicoesPgto: { X: [[0.5, 'P', 0]] }, CondicaoPadrao: 'X' }, CAP)); } catch (e) { erro = true; } ok(erro, 'parcelas que não somam 100% são recusadas');
 
+// 6b) Condição personalizada (negociação): 70% no pedido + 30% na entrega
+const p7030 = calc(M80, CAP, { condicao: 'Sinal 70/30', parcelas: [[0.7, 'P', 0], [0.3, 'E', 0]] }).itens[0].encomenda;
+ok(p7030.preco > precos['100% antecipado'].preco && p7030.preco < precos['AV padrão 40/30/30'].preco, '70/30 fica entre antecipado e 40/30/30');
+ok(calc(M80, CAP, { condicao: 'X', parcelas: [[0.7, 'P', 0], [0.3, 'E', 0]] }).condicao === 'X', 'nome da condição personalizada devolvido');
+for (const bad of [[[0.7, 'P', 0]], [[0.7, 'P', 0], [0.3, 'Z', 0]], [[1, 'E', -1]], [[1, 'E', 1.5]], [], 'x'])
+  { let e2 = false; try { calc(M80, CAP, { condicao: 'X', parcelas: bad }); } catch (e) { e2 = true; } ok(e2, 'parcelas inválidas recusadas ' + JSON.stringify(bad)); }
+
 // 7) Tabela publicada: condição padrão e lista de condições, sem margens
 const tab = E.tabelaPublica(E.tabelaPrecos(Object.assign({}, BASE, FX, CAP), CAT, { maxArtes: 1 }));
 ok(tab.condicao === 'AV padrão 40/30/30' && tab.condicoes.length >= 5, 'tabela informa a condição padrão');

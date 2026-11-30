@@ -11,6 +11,8 @@ for(const value of [{itens:{}},{itens:[{size:'X',qty:10000}]},{itens:[{size:'M',
 for(const condicao of ['inexistente','toString','__proto__',42,['90 dias após a entrega']]){assert.equal((await h.handler(request({itens:[{size:'M',qty:80000}],condicao}))).status,400);checks++;}
 res=await h.handler(request({itens:[{size:'M',qty:80000}],condicao:'90 dias após a entrega'}));body=await res.json();assert.equal(res.status,200);assert.equal(body.condicao,'90 dias após a entrega');checks+=2;
 res=await h.handler(request({itens:[{size:'M',qty:80000}]}));body=await res.json();assert.equal(body.condicao,'AV padrão 40/30/30');checks++;
+for(const parcelas of [[[0.7,'P',0]],[[0.7,'P',0],[0.3,'X',0]],[[0.7,'P',0],[0.3,'E',400]],[[1.2,'P',0]],[[0.5,'P',0.5],[0.5,'E',0]],'x',[[0.2,'P',0],[0.2,'P',0],[0.2,'P',0],[0.1,'P',0],[0.1,'P',0],[0.1,'P',0],[0.1,'P',0]]]){assert.equal((await h.handler(request({itens:[{size:'M',qty:80000}],condicao:'Personalizada',parcelas}))).status,400);checks++;}
+res=await h.handler(request({itens:[{size:'M',qty:80000}],condicao:'Sinal 70/30',parcelas:[[0.7,'P',0],[0.3,'E',0]]}));body=await res.json();assert.equal(res.status,200);assert.equal(body.condicao,'Sinal 70/30');checks+=2;
 for(const token of ['bad','']){assert.equal((await h.handler(request({},token))).status,401);checks++;}
 h.uid='522a36fb-5716-4292-8b90-a455dfa6341b';assert.equal((await h.handler(request({}))).status,403);checks++;h.uid='outsider';h.member=false;assert.equal((await h.handler(request({}))).status,403);checks++;
 assert.equal((await h.handler(request(null,'valid','GET'))).status,405);checks++;assert.equal((await h.handler(request(null,'','OPTIONS'))).status,200);checks++;

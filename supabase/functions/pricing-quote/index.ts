@@ -86,11 +86,20 @@ Deno.serve(async (req) => {
     const P = priv.payload.premissas;
     const conds = Object.keys(P.CondicoesPgto || E.CONDICOES);
     const cRaw = (body as { condicao?: unknown }).condicao;
-    if (cRaw !== undefined && cRaw !== null && (typeof cRaw !== 'string' || !conds.includes(cRaw))) return json({ error: 'condição de pagamento inválida' }, 400);
-    const condicao = typeof cRaw === 'string' ? cRaw : undefined;
+    const pRaw = (body as { parcelas?: unknown }).parcelas;
+    let opts: { condicao?: string; parcelas?: unknown } = {};
+    if (pRaw !== undefined && pRaw !== null) {
+      // condição negociada: parcelas validadas pelo motor (1–6 parcelas, base P/E, 0–365 dias, soma 100%)
+      if (typeof cRaw !== 'string' || cRaw.length > 160) return json({ error: 'condição de pagamento inválida' }, 400);
+      try { E.condicaoPersonalizada(pRaw, cRaw); } catch { return json({ error: 'condição de pagamento inválida' }, 400); }
+      opts = { condicao: cRaw, parcelas: pRaw };
+    } else if (cRaw !== undefined && cRaw !== null) {
+      if (typeof cRaw !== 'string' || !conds.includes(cRaw)) return json({ error: 'condição de pagamento inválida' }, 400);
+      opts = { condicao: cRaw };
+    }
 
     // 4) cálculo e resposta SEM custos (lista explícita de campos)
-    const r = E.calcEmbarque(itens, P, priv.payload.catalogo, { condicao });
+    const r = E.calcEmbarque(itens, P, priv.payload.catalogo, opts);
     return json({
       versao: pub.versao,
       condicao: r.condicao,

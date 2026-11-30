@@ -73,12 +73,13 @@ const DB = {
   }
 };
 const PRICER = {
-  async mix(itens, condicao) {
+  async mix(itens, c) {
+    const cond = typeof c === 'string' ? { condicao: c } : (c || {}), condicao = cond.condicao;
     if (isFred()) {
       if (!ST.draft) throw new Error('carregue as premissas primeiro');
-      return { local: true, res: E.calcEmbarque(itens, ST.draft.premissas, ST.draft.catalogo, { condicao }) };
+      return { local: true, res: E.calcEmbarque(itens, ST.draft.premissas, ST.draft.catalogo, cond) };
     }
-    const { data, error } = await supa.functions.invoke('pricing-quote', { body: { itens, condicao } });
+    const { data, error } = await supa.functions.invoke('pricing-quote', { body: Object.assign({ itens }, cond) });
     if (error) throw new Error((data && data.error) || error.message || 'erro no servidor');
     if (!data || !Array.isArray(data.itens) || data.versao == null) throw new Error('resposta inesperada do servidor');
     if (condicao && data.condicao !== condicao) throw new Error('o servidor ainda não calcula por condição de pagamento — peça ao Fred para atualizar a função pricing-quote');
@@ -92,14 +93,56 @@ const condLista = () => isFred() && ST.draft ? Object.entries(ST.draft.premissas
   : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicoes) || Object.entries(E.CONDICOES).map(([nome, parcelas]) => ({ nome, parcelas })));
 const condPadrao = () => isFred() && ST.draft ? ST.draft.premissas.CondicaoPadrao : ((ST.pub && ST.pub.tabela && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao);
 const pctTxt = x => (Math.round(x * 1000) / 10).toLocaleString('pt-BR') + '%';
+const CUSTOM = '__custom';
+const parcTxt = parcelas => parcelas.map(([pct, base, d]) => pctTxt(pct) + ' ' + (base === 'P' ? (d ? `${d} dias após o pedido` : 'no pedido') : (d ? `${d} dias após a entrega` : 'na entrega'))).join(' · ');
+/** Parcelas da condição personalizada da cotação (campo oculto q-parcelas, JSON [[fração, 'P'|'E', dias]]). */
+function parcelasCot() { try { const v = JSON.parse($('q-parcelas').value || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+/** Condição atual da cotação: nome da lista ou personalizada (nome = descrição das parcelas). */
+function condCot() { return PARC.cond(); }
 function descreverCondicao(nome) {
   const c = condLista().find(x => x.nome === nome); if (!c) return nome;
   return c.parcelas.map(([pct, base, d]) => pctTxt(pct) + ' ' + (base === 'P' ? (d ? `${d} dias após o pedido` : 'no pedido') : (d ? `${d} dias após a entrega` : 'na entrega'))).join(' · ') + '.';
 }
 function fillCondSelects() {
   const opts = condLista().map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.nome === condPadrao() ? ' (tabela)' : ''}</option>`).join('');
-  for (const id of ['sim-cond', 'q-condicao']) { const el = $(id), v = el.value; el.innerHTML = opts; el.value = condLista().some(c => c.nome === v) ? v : condPadrao(); }
+  for (const id of ['sim-cond', 'q-condicao']) {
+    const el = $(id), v = el.value; el.innerHTML = opts + `<option value="${CUSTOM}">Personalizada (definir parcelas)…</option>`;
+    el.value = condLista().some(c => c.nome === v) || v === CUSTOM ? v : condPadrao();
+  }
 }
+/* Editor das parcelas da condição personalizada (ex.: 70% no pedido + 30% na entrega; sinal em 1+2 = três parcelas do sinal).
+   Usado na Cotação (salvo no campo q-parcelas) e no Simulador (só na tela). */
+function mkParc(selId, boxId, read, write, onChange) {
+  const P = {
+    render() {
+      const on = $(selId).value === CUSTOM; $(boxId).hidden = !on; if (!on) return;
+      let ps = read(); if (!ps.length) { ps = [[0.7, 'P', 0], [0.3, 'E', 0]]; write(ps); }
+      const soma = ps.reduce((t, x) => t + (+x[0] || 0), 0);
+      $(boxId).innerHTML = `<table style="max-width:560px"><thead><tr><th>Parcela</th><th>%</th><th>Quando</th><th>Dias depois</th><th></th></tr></thead><tbody>${ps.map((x, k) =>
+        `<tr><td>${k + 1}</td><td><input type="number" step="1" min="1" max="100" value="${+(x[0] * 100).toFixed(4)}" data-pk="${k}" data-c="0" style="width:80px"></td>
+         <td><select data-pk="${k}" data-c="1"><option value="P" ${x[1] === 'P' ? 'selected' : ''}>do pedido</option><option value="E" ${x[1] === 'E' ? 'selected' : ''}>da entrega</option></select></td>
+         <td><input type="number" step="1" min="0" max="365" value="${x[2]}" data-pk="${k}" data-c="2" style="width:80px"></td>
+         <td>${ps.length > 1 ? `<button class="btn" data-pdel="${k}">Remover</button>` : ''}</td></tr>`).join('')}</tbody></table>
+        <div class="row" style="margin-top:6px">${ps.length < 6 ? '<button class="btn" data-padd="1">＋ Parcela</button>' : ''}<span class="${Math.abs(soma - 1) > 1e-6 ? 'tag warn' : 'tag'}">Soma ${pctTxt(soma)}</span><span class="hint">${esc(parcTxt(ps))}</span></div>`;
+      $(boxId).querySelectorAll('[data-pk]').forEach(el => el.addEventListener('change', () => {
+        const ps2 = read(), k = +el.dataset.pk, c = +el.dataset.c;
+        ps2[k][c] = c === 0 ? Math.max(0, Math.min(100, +el.value || 0)) / 100 : c === 1 ? el.value : Math.max(0, Math.min(365, Math.round(+el.value || 0)));
+        P.save(ps2);
+      }));
+      $(boxId).querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { const ps2 = read(); ps2.splice(+b.dataset.pdel, 1); P.save(ps2); });
+      const add = $(boxId).querySelector('[data-padd]');
+      if (add) add.onclick = () => { const ps2 = read(), resto = Math.max(0, 1 - ps2.reduce((t, x) => t + x[0], 0)); ps2.push([resto || 0.1, 'E', 30]); P.save(ps2); };
+    },
+    save(ps, notify = true) { write(ps); if (notify) { P.render(); if (onChange) onChange(); } },
+    ok() { try { E.condicaoPersonalizada(read()); return true; } catch (e) { toast(e.message); return false; } },
+    /** Condição escolhida: nome da lista ou personalizada (nome = descrição das parcelas). */
+    cond() { const v = $(selId).value; if (v !== CUSTOM) return { condicao: v }; const parcelas = read(); return { condicao: 'Personalizada: ' + parcTxt(parcelas), parcelas }; }
+  };
+  return P;
+}
+const PARC = mkParc('q-condicao', 'q-parc-box', parcelasCot, ps => { $('q-parcelas').value = JSON.stringify(ps); }, () => { COT.changed(); COT.render(false); });
+let simParcelas = [];
+const SIMPARC = mkParc('sim-cond', 'sim-parc-box', () => simParcelas.map(x => x.slice()), ps => { simParcelas = ps.map(x => x.slice()); }, null);
 const fatorAtual = local => local ? E.fatorCBS(ST.draft.premissas) : (ST.pub && ST.pub.tabela.fatorCBS);
 
 /* ════════ SIMULADOR ════════ */
@@ -132,10 +175,10 @@ const SIM = { last: null,
     const it = SIM.items().filter(i => i.qty > 0); if (!it.length) return toast('Informe ao menos uma quantidade');
     for (const i of it) if (i.qty / i.artes < 10000) toast(`Atenção: ${i.size} com menos de 10.000 un por arte`);
     try {
-      const condicao = $('sim-cond').value;
-      const { local, res } = await PRICER.mix(it, condicao);
+      const c = SIMPARC.cond(), condicao = c.condicao; if (c.parcelas && !SIMPARC.ok()) return;
+      const { local, res } = await PRICER.mix(it, c);
       if (!local && ST.pub && res.versao !== ST.pub.versao) { ST.pub = await DB.loadPublished(); TAB.render(); toast('Tabela atualizada para a versão ' + res.versao); }
-      SIM.last = { res, local, condicao, versao: local ? 'rascunho' : res.versao, fator: local ? fatorAtual(true) : res.fatorCBS }; SIM.render();
+      SIM.last = { res, local, condicao, parcelas: c.parcelas, versao: local ? 'rascunho' : res.versao, fator: local ? fatorAtual(true) : res.fatorCBS }; SIM.render();
     } catch (e) { toast('Não foi possível calcular: ' + (e.message || e)); }
   },
   kpisCapital(res) {
@@ -166,8 +209,12 @@ const SIM = { last: null,
   toQuote() {
     if (!COT.ready) return toast('Aguarde o carregamento das cotações');
     if (!SIM.last) return toast('Calcule o embarque primeiro');
-    const { res, fator, versao, condicao } = SIM.last;
-    if (condicao !== $('q-condicao').value) toast('Atenção: a cotação está com outra condição de pagamento — use “Recalcular opções”.');
+    const { res, fator, versao, condicao, parcelas } = SIM.last;
+    if (!COT.opts.length && condicao !== condCot().condicao) {   // cotação vazia: herda a condição do simulador
+      if (parcelas) { $('q-condicao').value = CUSTOM; $('q-parcelas').value = JSON.stringify(parcelas); } else $('q-condicao').value = condicao;
+      PARC.render(); COT.changed();
+    }
+    if (condicao !== condCot().condicao) toast('Atenção: a cotação está com outra condição de pagamento — use “Recalcular opções”.');
     COT.opts.push({ condicao, titulo: res.itens.length > 1 ? 'Mix ' + res.itens.map(i => i.size + ' ' + num(i.qty / 1000) + 'k').join(' + ') : `${res.itens[0].size} ${num(res.itens[0].qty)} un`,
       embarque: res.embarque.descricao, versao,
       itens: res.itens.map(i => { const sem = r2(i.preco); return { size: i.size, descricao: COT.desc(i.size), qty: i.qty, artes: i.artes, precoSemCBS: sem, precoComCBS: r2(sem * fator) }; }) });
@@ -196,7 +243,7 @@ function commercialOptions(opts) {
       qty: Number(i.qty) || 0, artes: Number(i.artes) || 1, precoSemCBS: Number(i.precoSemCBS) || 0, precoComCBS: Number(i.precoComCBS) || 0 }))
   }));
 }
-const QUOTE_FIELDS = ['q-codigo', 'q-validade', 'q-cliente', 'q-contato', 'q-email', 'q-cidade', 'q-projeto', 'q-visao', 'q-condicao', 'q-cond', 'q-fmt'];
+const QUOTE_FIELDS = ['q-codigo', 'q-validade', 'q-cliente', 'q-contato', 'q-email', 'q-cidade', 'q-projeto', 'q-visao', 'q-condicao', 'q-parcelas', 'q-cond', 'q-fmt'];
 const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0, dirty: false, saving: null, timer: null, blocked: false, defaults: null,
   desc(size) { const p = SIM.catalog().produtos.find(x => x.size === size); return `${p.nome} · ${p.medidas}`; },
   busy(on) { document.querySelectorAll('#pane-cot input, #pane-cot textarea, #pane-cot select, #pane-cot button').forEach(el => { if (el.id !== 'q-retry') el.disabled = on; }); },
@@ -206,7 +253,8 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     const fields = payload && payload.fields || {};
     QUOTE_FIELDS.forEach(id => { $(id).value = typeof fields[id] === 'string' ? fields[id] : COT.defaults[id]; });
     COT.opts = commercialOptions(payload && payload.opts);
-    COT.render(false);
+    if ($('q-condicao').value === '' ) $('q-condicao').value = condPadrao();
+    PARC.render(); COT.render(false);
   },
   async list() {
     if (DEMO) return;
@@ -308,14 +356,14 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     } catch (_) { toast('Não foi possível importar o rascunho antigo'); }
   },
   /** Preço de uma opção na condição escolhida: tabela publicada (condição da tabela, 1 tamanho) ou cálculo do pedido. */
-  async priceOption(itens, condicao) {
-    if (itens.length === 1 && condicao === ((ST.pub && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao) && ST.pub) {
+  async priceOption(itens, c) {
+    if (itens.length === 1 && !c.parcelas && c.condicao === ((ST.pub && ST.pub.tabela.condicao) || E.NEUTROS.CondicaoPadrao) && ST.pub) {
       const { size, qty, artes } = itens[0];
       const t = ST.pub.tabela.tamanhos.find(x => x.size === size); let l = t.linhas[0]; t.linhas.forEach(x => { if (x.qty <= qty) l = x; });
       const c = l.cols[artes - 1]; if (!c) throw new Error(`com ${artes} artes o mínimo é ${num(10000 * artes)} un`);
       return { embarque: c.embarque, versao: ST.pub.versao, itens: [{ size, descricao: COT.desc(size), qty, artes, precoSemCBS: c.semCBS, precoComCBS: c.comCBS }] };
     }
-    const { local, res } = await PRICER.mix(itens.map(i => ({ size: i.size, qty: i.qty, artes: i.artes })), condicao);
+    const { local, res } = await PRICER.mix(itens.map(i => ({ size: i.size, qty: i.qty, artes: i.artes })), c);
     const fator = local ? fatorAtual(true) : res.fatorCBS;
     return { embarque: res.embarque.descricao, versao: local ? 'rascunho' : res.versao,
       itens: res.itens.map(i => { const sem = r2(i.preco); return { size: i.size, descricao: COT.desc(i.size), qty: i.qty, artes: i.artes, precoSemCBS: sem, precoComCBS: r2(sem * fator) }; }) };
@@ -323,19 +371,20 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
   async addFromTable() {
     if (!COT.ready) return toast('Aguarde o carregamento das cotações');
     if (!ST.pub && !isFred()) return toast('Nenhuma tabela publicada');
-    const size = $('q-size').value, qty = Math.round(+$('q-qty').value), artes = +$('q-artes').value, condicao = $('q-condicao').value;
+    const size = $('q-size').value, qty = Math.round(+$('q-qty').value), artes = +$('q-artes').value, c = condCot(), condicao = c.condicao;
+    if (c.parcelas && !PARC.ok()) return;
     if (!Number.isSafeInteger(qty) || !Number.isInteger(artes) || artes < 1 || artes > 4 || qty < 10000 * artes) return toast(`Informe ao menos ${num(10000 * artes)} unidades para ${artes} arte(s)`);
     try {
-      const o = await COT.priceOption([{ size, qty, artes }], condicao);
+      const o = await COT.priceOption([{ size, qty, artes }], c);
       COT.opts.push(Object.assign({ titulo: `${size} ${num(qty)} un${artes > 1 ? ' · ' + artes + ' artes' : ''}`, condicao }, o));
       COT.render();
     } catch (e) { toast('Não foi possível calcular: ' + (e.message || e)); }
   },
   async recalc() {
     if (!COT.ready || !COT.opts.length) return;
-    const condicao = $('q-condicao').value; COT.busy(true);
+    const c = condCot(), condicao = c.condicao; if (c.parcelas && !PARC.ok()) return; COT.busy(true);
     try {
-      for (const o of COT.opts) Object.assign(o, await COT.priceOption(o.itens, condicao), { condicao });
+      for (const o of COT.opts) Object.assign(o, await COT.priceOption(o.itens, c), { condicao });
       COT.render(); toast('Opções recalculadas para: ' + condicao);
     } catch (e) { toast('Não foi possível recalcular: ' + (e.message || e)); }
     finally { COT.busy(false); }
@@ -344,7 +393,7 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
   render(save = true) {
     if (save) COT.changed();
     const box = $('q-opts');
-    const condAtual = $('q-condicao').value, diverge = COT.opts.some(o => o.condicao !== condAtual);
+    const condAtual = condCot().condicao, diverge = COT.opts.some(o => o.condicao !== condAtual);
     $('q-recalc').hidden = !diverge || !COT.opts.length;
     $('q-cond-hint').textContent = diverge && COT.opts.length ? 'Há opções calculadas com outra condição de pagamento.' : 'Os preços das opções dependem desta condição (custo do capital).';
     if (!COT.opts.length) { box.innerHTML = '<p class="hint">Nenhuma opção ainda.</p>'; return; }
@@ -357,8 +406,8 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     if (!COT.opts.length) return toast('Adicione ao menos uma opção');
     const cat = SIM.catalog();
     const dias = +$('q-validade').value || 15, emissao = new Date(), validade = new Date(Date.now() + dias * 864e5);
-    if (COT.opts.some(o => o.condicao !== $('q-condicao').value) && !confirm('Há opções calculadas com outra condição de pagamento. Gerar o PDF assim mesmo?')) return;
-    const pag = descreverCondicao($('q-condicao').value);
+    if (COT.opts.some(o => o.condicao !== condCot().condicao) && !confirm('Há opções calculadas com outra condição de pagamento. Gerar o PDF assim mesmo?')) return;
+    const cc = condCot(), pag = cc.parcelas ? parcTxt(cc.parcelas) + '.' : descreverCondicao(cc.condicao);
     const linhas = $('q-cond').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.indexOf(':'); return k > 0 ? [l.slice(0, k).trim(), l.slice(k + 1).trim()] : ['Observação', l]; });
     const ins = linhas.findIndex(c => /^frete/i.test(c[0])); const cond = linhas.slice(); cond.splice(ins >= 0 ? ins : cond.length, 0, ['Pagamento', pag]);
     cond.push(['Validade e câmbio', 'Proposta válida até ' + validade.toLocaleDateString('pt-BR') + '; preços sujeitos ao câmbio no fechamento do pedido.']);
@@ -485,11 +534,11 @@ async function boot() {
     ST.pub = await DB.loadPublished();
   } catch (e) { toast('Erro ao carregar: ' + (e.message || e)); }
   if (isFred()) PREM.render();
-  fillCondSelects(); $('q-condicao').addEventListener('change', () => COT.render(false));
+  fillCondSelects(); $('q-condicao').addEventListener('change', () => { PARC.render(); COT.render(false); }); $('sim-cond').addEventListener('change', () => SIMPARC.render());
   SIM.init(); TAB.render(); await COT.init();
   if (isFred() && !ST.draft) show('prem');
 }
 
-Object.assign(window, { SIM, TAB, COT, PREM, show });
+Object.assign(window, { SIM, TAB, COT, PREM, PARC, SIMPARC, show });
 boot();
 })();

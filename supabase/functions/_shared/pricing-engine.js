@@ -111,6 +111,8 @@
 
   /** Condição de pagamento escolhida (ou a padrão). */
   function condicao(P, opts) {
+    // Condição específica de uma negociação: parcelas informadas na hora (ex.: 70% no pedido + 30% na entrega).
+    if (opts && opts.parcelas != null) return condicaoPersonalizada(opts.parcelas, opts.condicao);
     const nome = (opts && opts.condicao) || P.CondicaoPadrao;
     const lista = P.CondicoesPgto || CONDICOES;
     const parcelas = lista[nome];
@@ -118,6 +120,22 @@
     const soma = parcelas.reduce((s, x) => s + x[0], 0);
     if (Math.abs(soma - 1) > 1e-6) throw new Error('Parcelas da condição "' + nome + '" não somam 100%');
     return { nome, parcelas };
+  }
+
+  /** Valida parcelas livres: 1 a 6 parcelas [fração 0–1, 'P' pedido | 'E' entrega, dias 0–365], somando 100%. */
+  function condicaoPersonalizada(parcelas, nome) {
+    if (!Array.isArray(parcelas) || parcelas.length < 1 || parcelas.length > 6) throw new Error('Condição personalizada: informe de 1 a 6 parcelas');
+    const lim = parcelas.map(x => {
+      if (!Array.isArray(x) || x.length !== 3) throw new Error('Condição personalizada: parcela inválida');
+      const [pct, base, d] = x;
+      if (typeof pct !== 'number' || !isFinite(pct) || pct <= 0 || pct > 1) throw new Error('Condição personalizada: percentual inválido');
+      if (base !== 'P' && base !== 'E') throw new Error('Condição personalizada: base deve ser pedido ou entrega');
+      if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > 365) throw new Error('Condição personalizada: dias de 0 a 365');
+      return [pct, base, d];
+    });
+    const soma = lim.reduce((s, x) => s + x[0], 0);
+    if (Math.abs(soma - 1) > 1e-6) throw new Error('Condição personalizada: as parcelas devem somar 100%');
+    return { nome: typeof nome === 'string' && nome ? nome.slice(0, 160) : 'Personalizada', parcelas: lim };
   }
 
   /** Margem do pedido: fixa ou pela faixa de quantidade total (maior faixa ≤ quantidade). */
@@ -330,6 +348,6 @@
     return { produtos: cat.produtos, faixas: Object.fromEntries(Object.entries(cat.cotacoes).map(([k, v]) => [k, v.map(t => t[0])])) };
   }
 
-  return { NEUTROS, OBRIGATORIAS, CONDICOES, condicao, margemPedido, fluxoCaixa, calcEmbarque, tabelaPrecos, tabelaPublica, catalogoPublico, layout, faixa, precificar,
+  return { NEUTROS, OBRIGATORIAS, CONDICOES, condicao, condicaoPersonalizada, margemPedido, fluxoCaixa, calcEmbarque, tabelaPrecos, tabelaPublica, catalogoPublico, layout, faixa, precificar,
            capacidadeCaixas, fatorCBS, realizEfetivo, version: '2027.3' };
 });

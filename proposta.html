@@ -60,8 +60,10 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .ft{margin-top:auto;display:flex;justify-content:space-between;font-size:7.2pt;color:var(--ink3);padding:3mm 0 7mm;border-top:1px solid #EDF1F4}
 .about+.ft{margin-top:0}
 .toolbar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ccc;display:flex;gap:10px;align-items:center;padding:10px 20px;font-size:13px}.toolbar b{margin-right:auto}.toolbar select,.toolbar button{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #bbb;background:#fff}.toolbar button{background:var(--av);color:#fff;border-color:var(--av)}
-@page{size:A4;margin:0}@media print{.toolbar{display:none}body{background:#fff}.pg{margin:0;box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style></head><body><div class="toolbar"><b>Proposta comercial</b><select id="sel-fmt" onchange="render()"><option value="1p">1 página</option><option value="capa">Com capa (2 páginas)</option></select><button onclick="window.print()">Imprimir / Salvar PDF</button></div><div id="root"></div>
+body.editing .pg{outline:2px dashed #E0A800;outline-offset:-2px}body.editing .pg [contenteditable]:focus,body.editing .pg:focus{outline-color:#2E5E46}
+.toolbar .ed{background:#fff;color:var(--av)}.toolbar .ed.on{background:#E0A800;border-color:#E0A800;color:#fff}.toolbar .hint{font-size:12px;color:#5A6573}
+@page{size:A4;margin:0}@media print{body.editing .pg{outline:none}.toolbar{display:none}body{background:#fff}.pg{margin:0;box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><div class="toolbar"><b>Proposta comercial</b><select id="sel-fmt" onchange="changeFmt()"><option value="1p">1 página</option><option value="capa">Com capa (2 páginas)</option></select><span class="hint" id="ed-hint"></span><button class="ed" id="btn-ed" onclick="toggleEdit()">✎ Editar texto</button><button class="ed" id="btn-undo" onclick="undoEdits()" hidden>Desfazer edições</button><button onclick="window.print()">Imprimir / Salvar PDF</button></div><div id="root"></div>
 <script>
 'use strict';
 /* Proposta comercial — recebe a cotação do precos.html via postMessage {type:'fgl-proposta', cotacao, formato}.
@@ -135,7 +137,19 @@ function parse(c){
     specs:(Array.isArray(c.specs)?c.specs:[]).slice(0,6).map(x=>[str(x&&x[0],40),str(x&&x[1],200)]),
     cond:(Array.isArray(c.cond)?c.cond:[]).slice(0,12).map(x=>[str(x&&x[0],40),str(x&&x[1],300)]),opcoes};
 }
-function render(){const root=document.getElementById('root');
+/* ---- edição direta antes de imprimir: vale só para este PDF (não volta para a cotação) ---- */
+let edited=false;
+function setEditable(on){document.body.classList.toggle('editing',on);document.querySelectorAll('#root .pg').forEach(pg=>{if(on)pg.setAttribute('contenteditable','true');else pg.removeAttribute('contenteditable');pg.spellcheck=on;});
+  document.getElementById('btn-ed').classList.toggle('on',on);document.getElementById('btn-ed').textContent=on?'✓ Concluir edição':'✎ Editar texto';
+  document.getElementById('ed-hint').textContent=on?'Clique no texto e edite. As alterações valem só para este PDF.':(edited?'Texto ajustado à mão — não volta para a cotação.':'');}
+function toggleEdit(){if(!Q)return;setEditable(!document.body.classList.contains('editing'));}
+function undoEdits(){if(!edited||confirm('Descartar as edições feitas neste PDF?')){edited=false;document.getElementById('btn-undo').hidden=true;const on=document.body.classList.contains('editing');render();setEditable(on);}}
+document.getElementById('root').addEventListener('input',()=>{edited=true;document.getElementById('btn-undo').hidden=false;});
+// colar sempre como texto simples (não traz formatação nem HTML de fora)
+document.getElementById('root').addEventListener('paste',e=>{if(!document.body.classList.contains('editing'))return;e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'));});
+function changeFmt(){if(edited&&!confirm('Trocar o formato refaz a proposta e descarta as edições. Continuar?')){document.getElementById('sel-fmt').value=document.getElementById('sel-fmt').dataset.last||'1p';return;}
+  edited=false;document.getElementById('btn-undo').hidden=true;const on=document.body.classList.contains('editing');render();setEditable(on);}
+function render(){const root=document.getElementById('root');document.getElementById('sel-fmt').dataset.last=document.getElementById('sel-fmt').value;
   if(!Q){root.innerHTML='<div class="pg" style="display:grid;place-items:center;color:#5A6573;font-size:12pt">Abra esta proposta pelo Tracker: Preços 2027 → Cotação → Gerar PDF.</div>';return;}
   const f=document.getElementById('sel-fmt').value;root.innerHTML=f==='capa'?comCapa():v1();document.title=`${Q.codigo} · ${Q.cliente}`;}
 window.addEventListener('message',ev=>{if(ev.origin!==location.origin||ev.source!==window.opener)return;const m=ev.data;if(!m||m.type!=='fgl-proposta')return;
