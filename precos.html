@@ -20,6 +20,7 @@ header .sub{display:flex;gap:0;padding:0 1.4rem 0 calc(1.4rem + 92px + 1rem);bor
 header .sub button.tab{padding:.7rem 1rem}
 header .sp{flex:1}
 body.is-fred header .mod.fred,body.is-fred header button.tab.fred{display:inline-flex}
+body:not(.is-fred) .fred{display:none!important} /* vendedor: sem PROD ASIA e sem Premissas (o acesso real é barrado no Supabase) */
 #who{font-size:.72rem;font-weight:600;color:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);border-radius:8px;padding:.42rem .8rem}
 #who:empty{display:none}
 @media(max-width:700px){header .sub{padding-left:.4rem;overflow-x:auto}header .logo{min-width:0}}
