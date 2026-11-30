@@ -6,6 +6,7 @@
 <script src="assets/pricing/engine.js?v=5"></script>
 <style>
 :root{--av:#2E5E46;--av2:#3F7A5C;--av-l:#E8F0EB;--ink:#172438;--ink2:#5b6676;--bd:#d6dde3;--bg:#f3f5f7;--card:#fff;--red:#b42318;--amb:#b54708}
+[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',Arial,sans-serif}
 /* Cabeçalho igual ao do Tracker: 1ª linha = módulos (Preços 2027 · PROD BR · PROD ASIA); 2ª linha = telas do módulo */
 header{position:sticky;top:0;z-index:5;background:#0D2B45;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}
@@ -90,11 +91,12 @@ textarea{width:100%;min-height:60px}
 <section class="pane" id="pane-cot">
   <div class="card row" style="margin-bottom:12px;flex-wrap:wrap">
     <label>Cotações <select id="q-saved" style="max-width:380px"><option value="">Nova cotação</option></select></label>
-    <button class="btn" onclick="COT.newQuote()">＋ Nova</button>
+    <button class="btn" id="q-new" onclick="COT.newQuote()">＋ Nova</button>
     <span class="grow"></span><span id="q-save-state" class="hint" role="status" aria-live="polite"></span>
     <button id="q-retry" class="btn" hidden onclick="COT.retry()">Tentar novamente / recarregar</button>
     <button id="q-import-local" class="btn" hidden onclick="COT.importLocal()">Importar rascunho deste navegador</button>
   </div>
+  <div class="card row" id="q-ro" hidden style="margin-bottom:12px;border-color:var(--amb);background:#fff8ec"><span id="q-ro-txt" class="grow"></span><button class="btn pri" id="q-dup" onclick="COT.duplicate()">Duplicar como minha</button></div>
   <div class="grid2">
     <div class="card"><h2>Cliente e projeto</h2>
       <div class="prem-grid" style="grid-template-columns:1fr 1fr">
@@ -119,7 +121,7 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
       <button class="btn" onclick="COT.addFromTable()">＋ Opção da tabela</button></div>
     <p class="hint">Opções de mix entram pelo Simulador (botão “Usar na cotação”).</p>
     <div id="q-opts"></div>
-    <div class="row"><span class="grow"></span><select id="q-fmt"><option value="1p">1 página</option><option value="capa">Com capa (2 páginas)</option></select><button class="btn pri" onclick="COT.pdf()">Gerar PDF da cotação</button></div></div>
+    <div class="row"><span class="grow"></span><select id="q-fmt"><option value="1p">1 página</option><option value="capa">Com capa (2 páginas)</option></select><button class="btn pri" id="q-pdf" onclick="COT.pdf()">Gerar PDF da cotação</button></div></div>
 </section>
 <!-- ================= PREMISSAS (Fred) ================= -->
 <section class="pane" id="pane-prem">
@@ -136,5 +138,5 @@ Tolerância: Até ±5% na quantidade final (padrão de produção).</textarea></
 </div>
 </main>
 <div id="toast"></div>
-<script src="assets/pricing/precos-app.js?v=8"></script>
+<script src="assets/pricing/precos-app.js?v=9"></script>
 </body></html>

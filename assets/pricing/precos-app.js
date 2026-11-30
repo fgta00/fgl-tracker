@@ -48,12 +48,17 @@ const DB = {
     return data ? Object.assign({ versao: data.versao, publicadoEm: data.published_at }, data.payload) : null;
   },
   async quoteList() {
+    if (isFred()) {   // Fred: as próprias + as do time (somente leitura), com o e-mail de quem fez
+      const { data, error } = await supa.rpc('pricing_team_quotes');
+      if (error) throw error;
+      return data || [];
+    }
     const { data, error } = await supa.from('pricing_quotes').select('id,title,updated_at').order('updated_at', { ascending: false }).limit(100);
     if (error) throw error;
     return data || [];
   },
   async quoteLoad(id) {
-    const { data, error } = await supa.from('pricing_quotes').select('id,payload,revision').eq('id', id).single();
+    const { data, error } = await supa.from('pricing_quotes').select('id,payload,revision,user_id').eq('id', id).single();
     if (error) throw error;
     return data;
   },
@@ -271,6 +276,14 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
   async list() {
     if (DEMO) return;
     const rows = await DB.quoteList();
+    COT.rows = rows;
+    const opt = q => `<option value="${esc(q.id)}">${esc(q.title || 'Sem título')} · ${esc(new Date(q.updated_at).toLocaleDateString('pt-BR'))}</option>`;
+    if (rows.some(q => q.owner_email !== undefined)) {
+      const grupos = new Map(); rows.forEach(q => { const g = q.mine ? 'Minhas cotações' : 'Time · ' + q.owner_email; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(q); });
+      $('q-saved').innerHTML = '<option value="">Nova cotação</option>' + [...grupos].sort((a, b) => (b[0] === 'Minhas cotações') - (a[0] === 'Minhas cotações') || a[0].localeCompare(b[0]))
+        .map(([g, qs]) => `<optgroup label="${esc(g)}">${qs.map(opt).join('')}</optgroup>`).join('');
+      $('q-saved').value = COT.id || ''; return rows.filter(q => q.mine);
+    }
     $('q-saved').innerHTML = '<option value="">Nova cotação</option>' + rows.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Sem título')} · ${esc(new Date(q.updated_at).toLocaleDateString('pt-BR'))}</option>`).join('');
     $('q-saved').value = COT.id || '';
     return rows;
@@ -304,7 +317,7 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     const d = new Date(); $('q-codigo').value = 'AV Q' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + '-' + COT.id.slice(0, 8).toUpperCase();
   },
   changed() {
-    if (!COT.ready) return;
+    if (!COT.ready || COT.readonly) return;
     if (DEMO) return COT.status('Demonstração · somente nesta sessão');
     COT.dirty = true;
     if (COT.blocked) return;
@@ -316,6 +329,7 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     if (DEMO) return true;
     if (COT.saving) return COT.saving;
     if (COT.blocked || !COT.ready) return false;
+    if (COT.readonly) { COT.dirty = false; return true; }
     if (!COT.dirty) return true;
     COT.saving = (async () => {
       try {
@@ -351,13 +365,33 @@ const COT = { opts: [], ready: false, initialized: false, id: null, revision: 0,
     if (!COT.ready || !(await COT.flush())) { $('q-saved').value = COT.id || ''; return; }
     if (!id) return COT.newQuote();
     COT.ready = false; COT.busy(true);
-    try { const q = await DB.quoteLoad(id); COT.id = q.id; COT.revision = q.revision; COT.apply(q.payload); COT.status('Salvo no Supabase'); }
+    try {
+      const q = await DB.quoteLoad(id); COT.id = q.id; COT.revision = q.revision; COT.apply(q.payload);
+      const dono = (COT.rows || []).find(r => r.id === q.id);
+      COT.setReadonly(q.user_id && user && q.user_id !== user.id ? (dono && dono.owner_email) || 'outro usuário' : null);
+      if (!COT.readonly) COT.status('Salvo no Supabase');
+    }
     catch (_) { $('q-saved').value = COT.id; COT.status('Não foi possível abrir a cotação. Tente novamente.'); }
-    finally { COT.ready = true; COT.busy(false); }
+    finally { COT.ready = true; COT.busy(false); if (COT.readonly) COT.setReadonly(COT.readonly); }
+  },
+  /** Cotação de outra pessoa do time (só o Fred abre): somente leitura; dá para gerar o PDF ou duplicar como sua. */
+  setReadonly(dono) {
+    COT.readonly = dono || null;
+    $('q-ro').hidden = !dono; if (dono) $('q-ro-txt').textContent = `Cotação de ${dono} — somente leitura. Para alterar, duplique como sua.`;
+    document.querySelectorAll('#pane-cot input, #pane-cot textarea, #pane-cot select, #pane-cot button').forEach(el => {
+      if (['q-saved', 'q-dup', 'q-pdf', 'q-new', 'q-fmt'].includes(el.id)) return; el.disabled = !!dono; });
+    if (dono) COT.status('Somente leitura');
+  },
+  async duplicate() {
+    if (!COT.readonly) return;
+    const titulo = $('q-cliente').value;
+    COT.id = crypto.randomUUID(); COT.revision = 0; COT.blocked = false; COT.setReadonly(null);
+    const d = new Date(); $('q-codigo').value = 'AV Q' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + '-' + COT.id.slice(0, 8).toUpperCase();
+    COT.dirty = true; await COT.flush(); toast('Cópia criada nas suas cotações' + (titulo ? ': ' + titulo : ''));
   },
   async newQuote() {
     if (!COT.ready || !(await COT.flush())) return;
-    COT.blank(); $('q-saved').value = ''; COT.status(DEMO ? 'Demonstração · somente nesta sessão' : 'Nova cotação · salvamento automático ao editar');
+    COT.setReadonly(null); COT.blank(); $('q-saved').value = ''; COT.status(DEMO ? 'Demonstração · somente nesta sessão' : 'Nova cotação · salvamento automático ao editar');
   },
   async importLocal() {
     if (DEMO || !COT.ready || !(await COT.flush())) return;

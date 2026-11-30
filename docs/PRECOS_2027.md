@@ -22,7 +22,7 @@ Se instalou os quatro patches originais anteriores ao patch único revisado, com
 - **Publicar tabela:** monta a tabela no navegador e envia à RPC. O banco reconstrói a parte pública com uma lista explícita de campos e tipos permitidos, incluindo objetos internos. As faixas públicas são derivadas das quantidades da própria tabela. As partes pública e privada são gravadas juntas ou nenhuma é gravada. As versões são imutáveis para usuários.
 - **Cotações:** salvamento automático, após 700 ms sem edição, de cliente, contato, projeto, abertura, validade, condição de pagamento, condições, opções e formato do PDF. Aguarde **Salvo no Supabase** antes de fechar.
 - **Retomar:** a cotação mais recente abre automaticamente. A lista permite reabrir até 100 mais recentes; **＋ Nova** cria outra. O código sugerido tem sufixo identificador e continua editável; não é numeração fiscal sequencial.
-- **Cada conta vê suas cotações:** Fred não recebe acesso automático às propostas de vendedores. Para uso pessoal, basta sua conta.
+- **Cada vendedor vê só as próprias cotações.** Fred vê também as do time (lista agrupada por e-mail), em **somente leitura**: pode gerar o PDF ou **Duplicar como minha** para alterar. Ninguém grava na cotação de outra pessoa.
 - **Falha:** aparece **Não salvo**, o conteúdo permanece na tela e há opção para tentar novamente. Não há cópia automática das novas cotações em localStorage.
 - **Conflito:** se outro dispositivo já salvou uma revisão, a tela bloqueia a sobrescrita. Recarregar pede confirmação antes de descartar alterações locais.
 - **Rascunho antigo:** o botão **Importar rascunho deste navegador**, quando disponível, cria uma nova cotação a partir das opções antigas vinculadas à conta. O original é preservado. Campos que a versão antiga nunca salvou não podem ser recuperados.
@@ -45,7 +45,7 @@ Tudo fica em **Premissas → Margem por faixa e custo do capital** e é salvo s�
 
 **Condição personalizada:** no Simulador e na Cotação, escolha **Personalizada (definir parcelas)…** e monte até 6 parcelas (%, do pedido ou da entrega, dias depois), por exemplo 70% no pedido + 30% na entrega, ou o sinal em 1+2 (três parcelas do sinal a 0, 30 e 60 dias do pedido). A soma precisa dar 100%. O preço é recalculado pelo custo do capital dessa condição, as parcelas ficam salvas na cotação e a linha “Pagamento” do PDF sai delas. No Simulador as parcelas valem só na tela; ao usar “＋ Usar na cotação” numa cotação ainda sem opções, a cotação herda a condição do Simulador.
 
-**PDF editável:** na página da proposta, **✎ Editar texto** libera a edição direta de qualquer texto antes de imprimir/salvar o PDF; **Desfazer edições** volta ao gerado. As edições valem só para aquele PDF (não voltam para a cotação nem recalculam valores). Colar traz só texto simples.
+**PDF editável:** na página da proposta, **✎ Editar texto** libera a edição direta de qualquer texto antes de imprimir/salvar o PDF; **Desfazer edições** volta ao gerado. Trocar entre 1 página e com capa mantém as edições. As edições valem só para aquele PDF (não voltam para a cotação nem recalculam valores). Colar traz só texto simples.
 
 **Vendedores:** o cálculo em outras condições passa pela função `pricing-quote`. **Reimplante a função** com esta versão; se a função antiga continuar no ar, a tela recusa o resultado em vez de mostrar preço de outra condição. Depois de instalar, **publique a tabela de novo** para registrar a condição e a lista de condições.
 

@@ -12,13 +12,14 @@ const sdk = `window.supabase={createClient(){ if(location.search.includes('demo=
  const server = http.createServer(async (req,res) => {
   if(req.url === '/__db') {
    let raw=''; for await(const chunk of req)raw+=chunk; const q=JSON.parse(raw); let result;
-   if(q.rpc==='pricing_role') result={data:'fred'};
+   if(q.rpc==='pricing_role') result={data:q.user==='fred'?'fred':'vendedor'};
+   else if(q.rpc==='pricing_team_quotes') result=q.user!=='fred'?{error:{code:'42501'}}:{data:[...rows.values()].reverse().map(x=>({id:x.id,title:x.title,updated_at:x.updated_at,owner_email:x.user+'@example.invalid',mine:x.user===q.user}))};
    else if(q.rpc==='pricing_save_quote') {
     const a=q.args, old=rows.get(a.p_id);
     if(offline) result={error:{message:'Offline'}};
     else if((a.p_revision===0 && old) || (a.p_revision>0 && (!old || old.user!==q.user || old.revision!==a.p_revision))) result={error:{code:'40001'}};
-    else {saves++;const row={id:a.p_id,user:q.user,payload:a.p_payload,revision:(old?.revision||0)+1,title:a.p_payload.fields['q-cliente'],updated_at:new Date().toISOString()};rows.set(row.id,row);result={data:{revision:row.revision}};}
-   } else if(q.table==='pricing_quotes') {const own=[...rows.values()].filter(x=>x.user===q.user); result={data:q.single?own.find(x=>q.eq.every(([k,v])=>x[k]===v)):own.reverse()};}
+    else {saves++;const row={id:a.p_id,user:q.user,user_id:q.user,payload:a.p_payload,revision:(old?.revision||0)+1,title:a.p_payload.fields['q-cliente'],updated_at:new Date().toISOString()};rows.set(row.id,row);result={data:{revision:row.revision}};}
+   } else if(q.table==='pricing_quotes') {const own=[...rows.values()].filter(x=>x.user===q.user||q.user==='fred'); result={data:q.single?own.find(x=>q.eq.every(([k,v])=>x[k]===v)):own.reverse()};}
    else if(q.table==='pricing_config') result={data:{payload:draftCap}};
    else if(q.table==='pricing_published') result={data:pub};
    res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(result));
@@ -44,7 +45,12 @@ const sdk = `window.supabase={createClient(){ if(location.search.includes('demo=
   const popup=b.context().waitForEvent('page');await b.evaluate(()=>COT.pdf());const pdf=await popup;await pdf.waitForLoadState();await pdf.waitForFunction(()=>document.querySelector('#root').textContent.includes('Abertura editada')&&document.querySelector('#root').textContent.includes('40% no pedido · 30% na entrega · 30% 30 dias após a entrega'));
   // PDF editável: liga a edição, altera o texto e confere que o original da cotação não muda.
   await pdf.click('#btn-ed');assert.equal(await pdf.getAttribute('#root .pg','contenteditable'),'true');await pdf.evaluate(()=>{const h=document.querySelector('#root .to h1');h.textContent='Cliente ajustado no PDF';h.dispatchEvent(new Event('input',{bubbles:true}));});
-  assert.equal(await pdf.locator('#btn-undo').isHidden(),false);await pdf.click('#btn-ed');assert.equal(await pdf.getAttribute('#root .pg','contenteditable'),null);assert(await pdf.evaluate(()=>document.querySelector('#root').textContent.includes('Cliente ajustado no PDF')));await pdf.close();
+  assert.equal(await pdf.locator('#btn-undo').isHidden(),false);await pdf.click('#btn-ed');assert.equal(await pdf.getAttribute('#root .pg','contenteditable'),null);assert(await pdf.evaluate(()=>document.querySelector('#root').textContent.includes('Cliente ajustado no PDF')));
+  // Trocar o formato preserva as edições (1 página ↔ com capa), inclusive as da capa.
+  const fmt0=await pdf.inputValue('#sel-fmt');await pdf.selectOption('#sel-fmt',fmt0==='capa'?'1p':'capa');await pdf.selectOption('#sel-fmt','capa');
+  assert.equal(await pdf.locator('#root .pg.cover').count(),1);assert(await pdf.evaluate(()=>document.querySelector('#root').textContent.includes('Cliente ajustado no PDF')));
+  await pdf.evaluate(()=>{document.querySelector('#root .pg.cover h1').textContent='Capa editada';});await pdf.selectOption('#sel-fmt','1p');assert.equal(await pdf.locator('#root .pg.cover').count(),0);
+  assert(await pdf.evaluate(()=>document.querySelector('#root').textContent.includes('Cliente ajustado no PDF')));await pdf.selectOption('#sel-fmt','capa');assert(await pdf.evaluate(()=>document.querySelector('#root .pg.cover h1').textContent==='Capa editada'));await pdf.close();
   // Condição personalizada: 70% no pedido + 30% na entrega
   const p90=await b.evaluate(()=>COT.opts.map(o=>o.itens[0].precoComCBS));await b.locator('#q-condicao').selectOption('__custom');assert.equal(await b.locator('#q-parc-box').isHidden(),false);
   await b.evaluate(()=>PARC.save([[0.7,'P',0],[0.3,'E',0]]));await b.evaluate(()=>COT.recalc());const p70=await b.evaluate(()=>COT.opts.map(o=>o.itens[0].precoComCBS));assert(p70.every((v,k)=>v<p90[k]),'70/30 mais barato que 40/30/30');
@@ -67,6 +73,11 @@ const sdk = `window.supabase={createClient(){ if(location.search.includes('demo=
   assert.deepEqual(await demo.evaluate(()=>{document.body.classList.remove('is-fred');return [...document.querySelectorAll('.fred')].filter(e=>e.getClientRects().length).length;}),0);
   // Old per-user browser draft is imported only on explicit request, into a new quote.
   await c.evaluate(()=>localStorage.setItem('fgl_pricing_quote_v2:outra-conta',JSON.stringify({opts:[{titulo:'Antiga',itens:[]}]})));await c.reload();await c.waitForFunction(()=>COT.ready);assert.equal(await c.locator('#q-import-local').getAttribute('hidden'),null);await c.evaluate(()=>COT.importLocal());assert.equal([...rows.values()].filter(x=>x.user==='outra-conta').length,1);
-  console.log('PASS: editable PDF, custom payment terms (quote + simulator), payment condition repricing/save/PDF, cross-device restore, full form/options, account isolation UI, multiple quotes, revision conflict, failed save/retry, explicit legacy import, demo without storage, minimum quantity.');
+  // Fred abre a cotação do vendedor: somente leitura, PDF liberado, duplicar cria cópia dele.
+  const f=await page();const grupos=await f.evaluate(()=>[...document.querySelectorAll('#q-saved optgroup')].map(g=>g.label));assert(grupos.includes('Minhas cotações')&&grupos.includes('Time · outra-conta@example.invalid'));
+  const vid=[...rows.values()].find(x=>x.user==='outra-conta').id;await f.evaluate(id=>COT.open(id),vid);assert.equal(await f.locator('#q-ro').isHidden(),false);assert.equal(await f.locator('#q-cliente').isDisabled(),true);assert.equal(await f.locator('#q-pdf').isDisabled(),false);
+  const antesF=saves;await f.evaluate(()=>COT.changed());assert(await f.evaluate(()=>COT.flush()));assert.equal(saves,antesF);
+  await f.evaluate(()=>COT.duplicate());assert.equal(await f.locator('#q-ro').isHidden(),true);assert.equal(await f.locator('#q-cliente').isDisabled(),false);assert.equal(saves,antesF+1);assert.equal(rows.get(await f.evaluate(()=>COT.id)).user,'fred');assert.equal(rows.get(vid).user,'outra-conta');
+  console.log('PASS: Fred sees team quotes read-only + duplicate, editable PDF, custom payment terms (quote + simulator), payment condition repricing/save/PDF, cross-device restore, full form/options, account isolation UI, multiple quotes, revision conflict, failed save/retry, explicit legacy import, demo without storage, minimum quantity.');
  } finally {if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

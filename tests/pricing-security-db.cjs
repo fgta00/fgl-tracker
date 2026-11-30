@@ -37,6 +37,12 @@ try {
  await as('fred','select pricing_save_quote($1,1,$2::jsonb)',[qid,quote]);await denied('fred','select pricing_save_quote($1,1,$2::jsonb)',[qid,quote]);assert.equal((await as('fred','select revision from pricing_quotes where id=$1',[qid]))[0].revision,2);checks++;
  await denied('fred',"update pricing_quotes set revision=100 where id=$1",[qid]);
  await denied('seller',"insert into pricing_quotes(id,user_id,payload) values($1,auth.uid(),$2::jsonb)",['00000000-0000-0000-0000-000000000102',quote]);
+ // Fred vê as cotações do time (somente leitura); vendedor continua vendo só as próprias.
+ const sq='00000000-0000-0000-0000-000000000103';await as('seller','select pricing_save_quote($1,0,$2::jsonb)',[sq,quote]);
+ assert.equal((await as('fred','select id from pricing_quotes where id=$1',[sq])).length,1);assert.equal((await as('seller','select id from pricing_quotes')).length,1);checks+=2;
+ const team=await as('fred','select * from pricing_team_quotes()');assert.equal(team.find(r=>r.id===sq).owner_email,'seller@example.invalid');assert.equal(team.find(r=>r.id===sq).mine,false);assert.equal(team.find(r=>r.id===qid).mine,true);checks+=3;
+ for(const name of ['seller','outside','reviewer'])await denied(name,'select * from pricing_team_quotes()');
+ await denied('fred','select pricing_save_quote($1,1,$2::jsonb)',[sq,quote]);await denied('fred','select pricing_save_quote($1,0,$2::jsonb)',[sq,quote]);
  const count=(await db.query('select count(*)::int n from pricing_published')).rows[0].n;
  await db.exec(`create function reject_private() returns trigger language plpgsql as $$begin raise exception 'test rollback';end$$;create trigger reject_private before insert on pricing_published_private for each row execute function reject_private();`);
  await denied('fred','select * from pricing_publish($1::jsonb,$2::jsonb)',[pub,draft]);assert.equal((await db.query('select count(*)::int n from pricing_published')).rows[0].n,count);checks++;await db.exec('drop trigger reject_private on pricing_published_private');

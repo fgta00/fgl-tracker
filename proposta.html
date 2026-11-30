@@ -143,12 +143,18 @@ function setEditable(on){document.body.classList.toggle('editing',on);document.q
   document.getElementById('btn-ed').classList.toggle('on',on);document.getElementById('btn-ed').textContent=on?'✓ Concluir edição':'✎ Editar texto';
   document.getElementById('ed-hint').textContent=on?'Clique no texto e edite. As alterações valem só para este PDF.':(edited?'Texto ajustado à mão — não volta para a cotação.':'');}
 function toggleEdit(){if(!Q)return;setEditable(!document.body.classList.contains('editing'));}
-function undoEdits(){if(!edited||confirm('Descartar as edições feitas neste PDF?')){edited=false;document.getElementById('btn-undo').hidden=true;const on=document.body.classList.contains('editing');render();setEditable(on);}}
+function undoEdits(){if(!edited||confirm('Descartar as edições feitas neste PDF?')){edited=false;coverCache=null;document.getElementById('btn-undo').hidden=true;const on=document.body.classList.contains('editing');render();setEditable(on);}}
 document.getElementById('root').addEventListener('input',()=>{edited=true;document.getElementById('btn-undo').hidden=false;});
 // colar sempre como texto simples (não traz formatação nem HTML de fora)
 document.getElementById('root').addEventListener('paste',e=>{if(!document.body.classList.contains('editing'))return;e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'));});
-function changeFmt(){if(edited&&!confirm('Trocar o formato refaz a proposta e descarta as edições. Continuar?')){document.getElementById('sel-fmt').value=document.getElementById('sel-fmt').dataset.last||'1p';return;}
-  edited=false;document.getElementById('btn-undo').hidden=true;const on=document.body.classList.contains('editing');render();setEditable(on);}
+// Trocar 1 página ↔ com capa NÃO refaz a proposta: só põe/tira a página de capa, preservando as edições das duas.
+let coverCache=null;
+function changeFmt(){const root=document.getElementById('root'),sel=document.getElementById('sel-fmt'),f=sel.value;
+  if(!Q){render();return;}
+  const cover=root.querySelector('.pg.cover');
+  if(f==='capa'&&!cover){let n=coverCache;if(!n){const t=document.createElement('div');t.innerHTML=capa();n=t.firstElementChild;}root.insertBefore(n,root.firstChild);}
+  else if(f!=='capa'&&cover){coverCache=cover;cover.remove();}
+  sel.dataset.last=f;setEditable(document.body.classList.contains('editing'));}
 function render(){const root=document.getElementById('root');document.getElementById('sel-fmt').dataset.last=document.getElementById('sel-fmt').value;
   if(!Q){root.innerHTML='<div class="pg" style="display:grid;place-items:center;color:#5A6573;font-size:12pt">Abra esta proposta pelo Tracker: Preços 2027 → Cotação → Gerar PDF.</div>';return;}
   const f=document.getElementById('sel-fmt').value;root.innerHTML=f==='capa'?comCapa():v1();document.title=`${Q.codigo} · ${Q.cliente}`;}
