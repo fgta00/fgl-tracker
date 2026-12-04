@@ -510,6 +510,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
 #ovl-order .date-wrap input[type=date]{height:0;width:0;padding:0;border:0}
 #ovl-order .op-client-actions,#ovl-order .order-pack-row .op-sample{height:32px}
 </style><style>
+#ovl-order .op-route-fields{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* Document buyer profiles and product NCM: no changes to the other Tracker modules. */
 .master-doc-btn,.master-inline-btn{font:inherit;font-size:10px;border:1px solid var(--bdr2);border-radius:4px;background:transparent;color:var(--blue);padding:3px 6px;cursor:pointer}
 .master-inline-btn{border:0;padding:0 3px;float:right;line-height:1}
@@ -787,6 +788,10 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
   <label><span class="plbl">Observação da operação</span><input id="mo-notes" placeholder="Referência geral / observação"></label>
   <label><span class="plbl">Contêiner</span><input id="mo-cont" list="dl-cont" placeholder="40’ HC VIETNÃ"></label>
   <label><span class="plbl">ETD · embarque</span><div class="date-wrap"><input type="text" id="mo-etd" placeholder="DD/Mmm/AA"><input type="date" id="mo-etd-cal" onchange="datePickerSync('mo-etd',this.value)"><button class="date-cal-btn" type="button" aria-label="Abrir calendário" onclick="openCal('mo-etd-cal',event)">▦</button></div></label>
+  <div class="op-route-fields">
+   <label><span class="plbl">Loading port · porto de embarque</span><input id="mo-loading-port" placeholder="Porto de embarque"></label>
+   <label><span class="plbl">Destination port · porto de destino</span><input id="mo-destination-port" placeholder="Porto de destino"></label>
+  </div>
   <small id="mo-op-summary"></small>
  </div>
  <div class="mbody">
@@ -2990,7 +2995,7 @@ function openOrderModal(num){
  _orderFormVersion++;_editNum=num;const o=num!=null?orders.find(o=>o.num===num):null;
  document.getElementById('ovl-order').dataset.documentOrderId=o?.operationId||crypto.randomUUID();
  document.getElementById('mo-ttl').textContent=o?'Editar operação':'Nova operação';document.getElementById('mo-btn').textContent=o?'Salvar operação':'Criar operação';
- for(const [key,value] of Object.entries({pi:o?.pi||'',data:o?.orderDate||todayDisp(),notes:o?.notes||'',cont:o?.container||'',etd:(linkPay(o)?.etd&&linkPay(o).etd!=='—'?linkPay(o).etd:o?.dates?.[6]?.v)||'','av-cambio-venda':o?.cambioVenda||'','av-cambio-camadas':o?.cambioCamadas||'','av-custo-rf':o?.custoImportacaoRF||'','av-custo-trading':o?.custoTrading||'','av-trading-nome':o?.tradingNome||''}))document.getElementById('mo-'+key).value=value;
+ for(const [key,value] of Object.entries({pi:o?.pi||'',data:o?.orderDate||todayDisp(),notes:o?.notes||'',cont:o?.container||'','loading-port':o?.loadingPort||'','destination-port':o?.destinationPort||'',etd:(linkPay(o)?.etd&&linkPay(o).etd!=='—'?linkPay(o).etd:o?.dates?.[6]?.v)||'','av-cambio-venda':o?.cambioVenda||'','av-cambio-camadas':o?.cambioCamadas||'','av-custo-rf':o?.custoImportacaoRF||'','av-custo-trading':o?.custoTrading||'','av-trading-nome':o?.tradingNome||''}))document.getElementById('mo-'+key).value=value;
  document.getElementById('mo-prod-rows').innerHTML='';
  (o?operationClients(o):[{}]).forEach(c=>addOperationClient(c));rvAVSetRota(o?.rotaAV||'direta');rvAVCheck();populateDatalistsMestre();updatePreview();
  document.getElementById('ovl-order').classList.add('open');ovlToFront('ovl-order');
@@ -3025,7 +3030,7 @@ async function submitOrder(options={}){
  const p=linkPay(existing),nn=existing?.num??Math.max(...orders.map(o=>o.num),0)+1;
  const o=existing||{num:nn,status:'PRÉ-PRODUÇÃO',dates:Array.from({length:9},(_,i)=>mkD(null,i>=7))};
  const suppliers=[...new Set(rows.map(r=>r.supplier))],first=groups[0];
- Object.assign(o,{operationSchemaVersion:1,operationId:existing?.operationId||document.getElementById('ovl-order').dataset.documentOrderId,clients:groups,items:rows,pi,orderDate:date,notes:value('notes'),container:value('cont'),client:[...new Set(groups.map(c=>c.client))].join(' / '),po:groups.map(c=>c.po).filter(Boolean).join(' / ')||'—',colecao:[...new Set(groups.map(c=>c.colecao).filter(Boolean))].join(' / '),supplier:suppliers.join(' / '),total:rows.reduce((s,r)=>s+r.qty,0),product:rows.map(r=>r.desc).join(' + '),amostras:rows.some(r=>r.requiresSample),documentOrderId:first.documentOrderId,fyPiNumber:first.fyPiNumber||'',fyCiNumber:first.fyCiNumber||'',fyNumbersRegistered:first.fyNumbersRegistered||{}});
+ Object.assign(o,{operationSchemaVersion:1,operationId:existing?.operationId||document.getElementById('ovl-order').dataset.documentOrderId,clients:groups,items:rows,pi,orderDate:date,notes:value('notes'),container:value('cont'),loadingPort:value('loading-port'),destinationPort:value('destination-port'),client:[...new Set(groups.map(c=>c.client))].join(' / '),po:groups.map(c=>c.po).filter(Boolean).join(' / ')||'—',colecao:[...new Set(groups.map(c=>c.colecao).filter(Boolean))].join(' / '),supplier:suppliers.join(' / '),total:rows.reduce((s,r)=>s+r.qty,0),product:rows.map(r=>r.desc).join(' + '),amostras:rows.some(r=>r.requiresSample),documentOrderId:first.documentOrderId,fyPiNumber:first.fyPiNumber||'',fyCiNumber:first.fyCiNumber||'',fyNumbersRegistered:first.fyNumbersRegistered||{}});
  delete o.defaultSupplier;
  if(isIpC(pi))Object.assign(o,{rotaAV:_avRota,cambioVenda:Number(value('av-cambio-venda'))||0,cambioCamadas:Number(value('av-cambio-camadas'))||0,custoImportacaoRF:Number(value('av-custo-rf'))||0,custoTrading:Number(value('av-custo-trading'))||0,tradingNome:value('av-trading-nome')});
  if(etd){o.dates[6]=mkD(etd,true,true);autoCascade(o,6);o.dates[6]=mkD(etd,true,true);}else if(p?.etd&&p.etd!=='—'){o.dates[6]=mkD(null,true);}
@@ -3108,6 +3113,8 @@ function gerarDocs(num,clientId){
     loadingPort:o.loadingPort||(/CHINA/i.test(o.container||'')?'':undefined),
     incoterm:o.incoterm||(/CHINA/i.test(o.container||'')?'FOB':undefined),
     destinationPort:o.destinationPort||undefined,
+    loadingPortVersion:Object.prototype.hasOwnProperty.call(o,'loadingPort')?JSON.stringify(o.loadingPort||''):undefined,
+    destinationPortVersion:Object.prototype.hasOwnProperty.call(o,'destinationPort')?JSON.stringify(o.destinationPort||''):undefined,
     ncm:[...new Set(items.map(item=>item.ncm).filter(Boolean))].join(' / ')||o.ncm||undefined,
     ncmProfileVersion:items.some(item=>item.ncm)?JSON.stringify(items.map(item=>[item.sku,item.desc,item.ncm])):undefined,
     buyer:clientDocumentText(o.client),
@@ -3124,7 +3131,7 @@ function gerarDocs(num,clientId){
     documentEdits:o.documentEdits,documentRevision:o.documentEditsRevision||0,
     items,totalQty,totalValue
   };
-  const win=window.open('export-docs.html?v=64','_blank');
+  const win=window.open('export-docs.html?v=65','_blank');
   if(!win){toast('⚠ Pop-up bloqueado — libere pop-ups para este site e tente de novo','err');return;}
   const TRACKER_ORIGIN=window.location.origin;
   const docToken=crypto.randomUUID();

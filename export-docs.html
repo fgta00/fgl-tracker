@@ -269,11 +269,15 @@ function applyOrderData(d){
  for(const id of Object.keys(DOC_COLS))fillItemsTable(id,Array.isArray(d.items)?d.items:[]);
  restoreDocumentEdits(d.documentEdits);
  // A deliberate catalog update refreshes only the corresponding field; manual doc edits survive otherwise.
- for(const [field,versionKey,valueKey] of [['buyer_block','buyerProfileVersion','buyer'],['ncm','ncmProfileVersion','ncm']]){
+ for(const [field,versionKey,valueKey] of [['buyer_block','buyerProfileVersion','buyer'],['ncm','ncmProfileVersion','ncm'],['loading_port','loadingPortVersion','loadingPort'],['destination_port','destinationPortVersion','destinationPort']]){
   if(!d[versionKey])continue;
   document.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{
    if(el.dataset[versionKey]!==String(d[versionKey])){
-    const value=String(d[valueKey]||'');if(el.tagName==='TEXTAREA')el.value=value;el.textContent=value;
+    // First-time empty order ports must not erase a previously edited document.
+    const isPort=field==='loading_port'||field==='destination_port';
+    if(!isPort||el.dataset[versionKey]!==undefined||d[valueKey]){
+     const value=String(d[valueKey]||'');if(el.tagName==='TEXTAREA')el.value=value;el.textContent=value;
+    }
     el.dataset[versionKey]=String(d[versionKey]);
    }
   });
