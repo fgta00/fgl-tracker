@@ -25,7 +25,9 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line
 .buyer-input:hover{background:#eef2f6}.buyer-input:focus{outline:1px solid #c5d0dc;background:#e5ecf3}.buyer-input::placeholder{color:#999;font-style:normal}
 .buyer-print{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
 @media print{.buyer-input{display:none!important}.buyer-print{display:block!important}}
-</style><div class="toolbar"><div><b>Export Docs · PI / CI / PL</b><small>Edite os campos diretamente · Imprimir / Salvar PDF</small></div><nav><a href="#proforma">PI</a><a href="#invoice">CI</a><a href="#packing">PL</a></nav><button onclick="resetDocumentEdits()">Usar dados do pedido</button><span id="doc-save-status" role="status" style="font-size:11px;color:#555"></span><button id="doc-save-retry" onclick="saveDocumentNow()" hidden>Tentar salvar</button><button onclick="window.print()">Imprimir / Salvar PDF</button></div><details class="optional-fields no-print"><summary>Campos adicionais</summary><p>Manufacturer</p><div contenteditable="true" data-field="manufacturer_block" data-placeholder="Manufacturer (if required)"></div><p>Validity</p><div contenteditable="true" data-field="pi_validity" data-placeholder="Validity (optional)"></div></details><main class="sheet" id="proforma"><header class="head"><div><p class="seller-title" contenteditable="true" data-field="seller_name" data-placeholder="Seller name"></p><p contenteditable="true" data-field="seller_address" data-placeholder="Address"></p><p contenteditable="true" data-field="seller_contact" data-placeholder="Telephone · Email"></p></div><div class="right"><h1>PROFORMA INVOICE</h1><p class="meta-row document-ref"><span>N° </span><span contenteditable="true" data-field="pi_number" data-placeholder="—"></span><span> / PO </span><span contenteditable="true" data-field="po" data-placeholder="—"></span></p><p class="meta-row"><span>Date: </span><span contenteditable="true" data-field="pi_date" data-placeholder="—"></span><span> · Ref: </span><span contenteditable="true" data-field="reference" data-placeholder="—"></span></p><button class="no-print add-control" onclick="addMetaRow(this)">+ Campo</button></div></header>
+@media print{.wooden-package:empty,.wooden-package[data-empty="true"]{display:none!important}.wooden-package:empty:before,.wooden-package[data-empty="true"]:before{content:none!important}}
+.doc-reset-controls{display:flex;align-items:center;gap:6px;white-space:nowrap}.doc-reset-controls span{font-size:12px;color:#555;margin-right:2px}.doc-reset-controls button{padding:7px 10px}.doc-reset-controls button:disabled{opacity:.5;cursor:wait}.wooden-package{font-size:11px;line-height:1.4;margin:4mm 0 0;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.4em}
+</style><div class="toolbar"><div><b>Export Docs · PI / CI / PL</b><small>Edite os campos diretamente · Imprimir / Salvar PDF</small></div><nav><a href="#proforma">PI</a><a href="#invoice">CI</a><a href="#packing">PL</a></nav><div class="doc-reset-controls"><span>Usar dados do pedido:</span><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('proforma')" title="Atualizar somente a PI com os dados do pedido">PI</button><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('invoice')" title="Atualizar somente a CI com os dados do pedido">CI</button><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('packing')" title="Atualizar somente a PL com os dados do pedido">PL</button></div><span id="doc-save-status" role="status" style="font-size:11px;color:#555"></span><button id="doc-save-retry" onclick="saveDocumentNow()" hidden>Tentar salvar</button><button onclick="window.print()">Imprimir / Salvar PDF</button></div><details class="optional-fields no-print"><summary>Campos adicionais</summary><p>Manufacturer</p><div contenteditable="true" data-field="manufacturer_block" data-placeholder="Manufacturer (if required)"></div><p>Validity</p><div contenteditable="true" data-field="pi_validity" data-placeholder="Validity (optional)"></div></details><main class="sheet" id="proforma"><header class="head"><div><p class="seller-title" contenteditable="true" data-field="seller_name" data-placeholder="Seller name"></p><p contenteditable="true" data-field="seller_address" data-placeholder="Address"></p><p contenteditable="true" data-field="seller_contact" data-placeholder="Telephone · Email"></p></div><div class="right"><h1>PROFORMA INVOICE</h1><p class="meta-row document-ref"><span>N° </span><span contenteditable="true" data-field="pi_number" data-placeholder="—"></span><span> / PO </span><span contenteditable="true" data-field="po" data-placeholder="—"></span></p><p class="meta-row"><span>Date: </span><span contenteditable="true" data-field="pi_date" data-placeholder="—"></span><span> · Ref: </span><span contenteditable="true" data-field="reference" data-placeholder="—"></span></p><button class="no-print add-control" onclick="addMetaRow(this)">+ Campo</button></div></header>
 <div class="parties"><section><h2>SELLER</h2><div contenteditable="true" data-field="seller_block" data-placeholder="Seller address"></div></section><section><h2>BUYER</h2><textarea class="buyer-input" data-field="buyer_block" rows="4" aria-label="Buyer: name, address, document" placeholder="Buyer name, address, document"></textarea><div class="buyer-print" aria-hidden="true"></div></section></div>
 <div class="table-controls no-print"><button onclick="addRow('tbl-pi')">+ Linha</button><button onclick="addColumn('tbl-pi')">+ Coluna</button></div><table id="tbl-pi"><thead><tr><th>#</th><th contenteditable="true" data-col="desc">Description</th><th contenteditable="true" data-col="sku">Ref / EAN</th><th contenteditable="true" data-col="qty">Qty (pcs)</th><th contenteditable="true" data-col="cartons">Cartons</th><th contenteditable="true" data-col="unitPrice">Unit Price (USD)</th><th contenteditable="true" data-col="total">Total (USD)</th><th class="no-print action-col"></th></tr></thead><tbody></tbody><tfoot></tfoot></table>
 <p class="words" contenteditable="true" data-field="amount_words" data-placeholder="Amount in words (optional)"></p>
@@ -41,7 +43,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line
 <div class="parties"><section><h2>SELLER</h2><div contenteditable="true" data-field="seller_block" data-placeholder="Seller address"></div></section><section><h2>BUYER</h2><textarea class="buyer-input" data-field="buyer_block" rows="4" aria-label="Buyer: name, address, document" placeholder="Buyer name, address, document"></textarea><div class="buyer-print" aria-hidden="true"></div></section></div>
 <div class="table-controls no-print"><button onclick="addRow('tbl-pl')">+ Linha</button><button onclick="addColumn('tbl-pl')">+ Coluna</button></div><table class="packing-table" id="tbl-pl"><thead><tr><th>#</th><th contenteditable="true" data-col="desc">Description</th><th contenteditable="true" data-col="sku">Ref / EAN</th><th contenteditable="true" data-col="qty">Qty<br/>(pcs)</th><th contenteditable="true" data-col="cartons">Cartons</th><th contenteditable="true" data-col="dimensions">Carton size<br/>(cm)</th><th contenteditable="true" data-col="netWeight">NW<br/>(kg)</th><th contenteditable="true" data-col="grossWeight">GW<br/>(kg)</th><th contenteditable="true" data-col="cbm">CBM</th><th class="no-print action-col"></th></tr></thead><tbody></tbody><tfoot></tfoot></table>
 <div class="packing"><p class="packing-hint" contenteditable="true" data-field="packing_notes" data-placeholder="Packing notes (optional)"></p></div>
-<div class="lower"><section class="block"><h3>SHIPPING</h3><dl><dt contenteditable="true">Origin:</dt><dd contenteditable="true" data-field="origin" data-placeholder="—"></dd><dt contenteditable="true">Incoterm:</dt><dd contenteditable="true" data-field="incoterm" data-placeholder="—"></dd><dt contenteditable="true">Loading:</dt><dd contenteditable="true" data-field="loading_port" data-placeholder="—"></dd><dt contenteditable="true">Destination:</dt><dd contenteditable="true" data-field="destination_port" data-placeholder="—"></dd><dt contenteditable="true">NCM:</dt><dd contenteditable="true" data-field="ncm" data-placeholder="—"></dd><dt contenteditable="true">Delivery:</dt><dd contenteditable="true" data-field="delivery" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section><section class="block"><h3>SHIPMENT</h3><dl><dt contenteditable="true">Container:</dt><dd contenteditable="true" data-field="container" data-placeholder="—"></dd><dt contenteditable="true">Seal:</dt><dd contenteditable="true" data-field="seal" data-placeholder="—"></dd><dt contenteditable="true">Vessel / Voyage:</dt><dd contenteditable="true" data-field="vessel" data-placeholder="—"></dd><dt contenteditable="true">B/L:</dt><dd contenteditable="true" data-field="bl" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section><section class="block"><h3>PACKING SUMMARY</h3><dl><dt contenteditable="true">Packages:</dt><dd contenteditable="true" data-field="total_cartons" data-placeholder="—"></dd><dt contenteditable="true">Quantity:</dt><dd contenteditable="true" data-field="total_quantity" data-placeholder="—"></dd><dt contenteditable="true">Gross weight:</dt><dd contenteditable="true" data-field="total_gross" data-placeholder="—"></dd><dt contenteditable="true">Net weight:</dt><dd contenteditable="true" data-field="total_net" data-placeholder="—"></dd><dt contenteditable="true">Volume:</dt><dd contenteditable="true" data-field="total_cbm" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section></div>
+<p class="wooden-package" contenteditable="true" data-field="wooden_package">WOODEN PACKAGE: NOT APPLICABLE (NOT USED)</p><div class="lower"><section class="block"><h3>SHIPPING</h3><dl><dt contenteditable="true">Origin:</dt><dd contenteditable="true" data-field="origin" data-placeholder="—"></dd><dt contenteditable="true">Incoterm:</dt><dd contenteditable="true" data-field="incoterm" data-placeholder="—"></dd><dt contenteditable="true">Loading:</dt><dd contenteditable="true" data-field="loading_port" data-placeholder="—"></dd><dt contenteditable="true">Destination:</dt><dd contenteditable="true" data-field="destination_port" data-placeholder="—"></dd><dt contenteditable="true">NCM:</dt><dd contenteditable="true" data-field="ncm" data-placeholder="—"></dd><dt contenteditable="true">Delivery:</dt><dd contenteditable="true" data-field="delivery" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section><section class="block"><h3>SHIPMENT</h3><dl><dt contenteditable="true">Container:</dt><dd contenteditable="true" data-field="container" data-placeholder="—"></dd><dt contenteditable="true">Seal:</dt><dd contenteditable="true" data-field="seal" data-placeholder="—"></dd><dt contenteditable="true">Vessel / Voyage:</dt><dd contenteditable="true" data-field="vessel" data-placeholder="—"></dd><dt contenteditable="true">B/L:</dt><dd contenteditable="true" data-field="bl" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section><section class="block"><h3>PACKING SUMMARY</h3><dl><dt contenteditable="true">Packages:</dt><dd contenteditable="true" data-field="total_cartons" data-placeholder="—"></dd><dt contenteditable="true">Quantity:</dt><dd contenteditable="true" data-field="total_quantity" data-placeholder="—"></dd><dt contenteditable="true">Gross weight:</dt><dd contenteditable="true" data-field="total_gross" data-placeholder="—"></dd><dt contenteditable="true">Net weight:</dt><dd contenteditable="true" data-field="total_net" data-placeholder="—"></dd><dt contenteditable="true">Volume:</dt><dd contenteditable="true" data-field="total_cbm" data-placeholder="—"></dd></dl><button class="no-print add-control" onclick="addTermRow(this)">+ Campo</button></section></div>
 <div class="signatures"><div>Seller Signature</div><div>Buyer Signature</div></div><footer class="foot" contenteditable="true"><span contenteditable="true" data-field="seller_name" data-placeholder="Seller"></span> · Packing List <span contenteditable="true" data-field="pl_number" data-placeholder="—"></span></footer></main>
 </html><script>'use strict';
 const DOC_COLS={
@@ -51,7 +53,7 @@ const DOC_COLS={
 };
 function formatNum(value,digits=0){if(value===null||value===undefined||value==='')return '';const n=Number(value);return Number.isFinite(n)?n.toLocaleString('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'';}
 function parseDocNumber(text){let s=String(text??'').replace(/USD|US\$|R\$|pcs|kg|CBM/gi,'').replace(/\s/g,'').trim();if(!s||s==='—')return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');if(!/^-?\d+(\.\d+)?$/.test(s))return null;const n=Number(s);return Number.isFinite(n)&&n>=0?n:null;}
-function setField(name,value){if(value===undefined||value===null)return;document.querySelectorAll('[data-field="'+name+'"]').forEach(el=>{if(el.tagName==='TEXTAREA')el.value=String(value);el.textContent=String(value);});}
+function setField(name,value,root=document){if(value===undefined||value===null)return;root.querySelectorAll('[data-field="'+name+'"]').forEach(el=>{if(el.tagName==='TEXTAREA')el.value=String(value);el.textContent=String(value);});}
 function cellFormat(key,value){if(['desc','sku','dimensions'].includes(key))return value??'';if(key==='unitPrice')return value==null?'':'USD '+formatNum(value,3);if(key==='total')return value==null?'':'USD '+formatNum(value,2);if(['netWeight','grossWeight','cbm'].includes(key))return formatNum(value,2);return formatNum(value);}
 const DOC_DEFAULTS={
  seller:{name:'FLYON Green Light Limited',address:'Room 815, 8/F · Star House · 3 Salisbury Rd · Tsim Sha Tsui · HK',phone:'852-3749-9968',email:'contact@flyongreen.com'},
@@ -147,7 +149,7 @@ document.addEventListener('input',e=>{const cell=e.target.closest('td[data-col]'
 function addMetaRow(button){const p=document.createElement('p');p.className='meta-row';p.innerHTML='<span contenteditable="true">Campo: </span><span contenteditable="true" data-placeholder="—"></span>';button.before(p);}
 function addTermRow(button){const dl=button.parentElement.querySelector('dl');const dt=document.createElement('dt'),dd=document.createElement('dd');dt.contentEditable='true';dt.textContent='Campo:';dd.contentEditable='true';dd.dataset.placeholder='—';dl.append(dt,dd);}
 function fillItemsTable(id,items){const table=document.getElementById(id);table.tBodies[0].replaceChildren();(items.length?items:[{}]).forEach(item=>table.tBodies[0].append(makeDocRow(table,item)));updateDocTotals(table);}
-let documentBaseData=null,documentSaveEmpty=false;
+let documentBaseData=null,documentResetting=false;
 let documentSaveContext=null,documentSaveTimer=null,documentSavePending=null,documentDirty=false,documentHydrating=false,documentObserver=null;
 function documentSaveStatus(text,error=false){
  document.getElementById('doc-save-status').textContent=text;
@@ -163,8 +165,8 @@ function syncBuyerEditor(input){
  if(print.textContent!==value)print.textContent=value;
  input.style.height='auto';input.style.height=Math.max(input.scrollHeight,parseFloat(getComputedStyle(input).lineHeight)*4)+'px';
 }
-function initializeBuyerEditors(){
- document.querySelectorAll('[data-field="buyer_block"]').forEach(field=>{
+function initializeBuyerEditors(root=document){
+ root.querySelectorAll('[data-field="buyer_block"]').forEach(field=>{
   let input=field;
   if(field.tagName!=='TEXTAREA'){
    const text=field.innerText??field.textContent;
@@ -175,7 +177,7 @@ function initializeBuyerEditors(){
   syncBuyerEditor(input);
  });
 }
-document.addEventListener('input',event=>{if(event.target.matches('textarea[data-field="buyer_block"]'))syncBuyerEditor(event.target);});
+document.addEventListener('input',event=>{if(event.target.matches('textarea[data-field="buyer_block"]'))syncBuyerEditor(event.target);if(event.target.matches('[data-field="wooden_package"]'))event.target.dataset.empty=String(!event.target.textContent.trim());});
 window.addEventListener('beforeprint',()=>document.querySelectorAll('textarea[data-field="buyer_block"]').forEach(syncBuyerEditor));
 window.addEventListener('afterprint',()=>document.querySelectorAll('textarea[data-field="buyer_block"]').forEach(syncBuyerEditor));
 function cleanDocumentHTML(html){
@@ -192,11 +194,7 @@ function cleanDocumentHTML(html){
  }
  return template.innerHTML;
 }
-function restoreDocumentEdits(edits){
- if(!edits||edits.version!==1||!edits.sheets)return;
- for(const id of ['proforma','invoice','packing']){
-  if(typeof edits.sheets[id]!=='string')continue;
-  const sheet=document.getElementById(id);sheet.innerHTML=cleanDocumentHTML(edits.sheets[id]);
+function bindDocumentControls(sheet){
   sheet.querySelectorAll('header .add-control').forEach(button=>button.onclick=()=>addMetaRow(button));
   sheet.querySelectorAll('.lower .add-control').forEach(button=>button.onclick=()=>addTermRow(button));
   sheet.querySelectorAll('table').forEach(table=>{
@@ -206,26 +204,67 @@ function restoreDocumentEdits(edits){
    const controls=table.previousElementSibling;
    if(controls?.classList.contains('table-controls')){const buttons=controls.querySelectorAll('button');if(buttons[0])buttons[0].onclick=()=>addRow(table.id);if(buttons[1])buttons[1].onclick=()=>addColumn(table.id);}
   });
+}
+function restoreDocumentEdits(edits,onlySheet){
+ const restored=new Set();
+ if(!edits||edits.version!==1||!edits.sheets)return restored;
+ for(const id of ['proforma','invoice','packing']){
+  if(onlySheet&&onlySheet!==id)continue;
+  if(typeof edits.sheets[id]!=='string')continue;
+  const sheet=document.getElementById(id);sheet.innerHTML=cleanDocumentHTML(edits.sheets[id]);restored.add(id);
+  bindDocumentControls(sheet);
  }
+ return restored;
 }
 function scheduleDocumentSave(){
  if(documentHydrating||!documentSaveContext)return;
- documentSaveEmpty=false;documentDirty=true;documentSaveStatus('Salvando…');clearTimeout(documentSaveTimer);documentSaveTimer=setTimeout(saveDocumentNow,650);
+ documentDirty=true;documentSaveStatus('Salvando…');clearTimeout(documentSaveTimer);documentSaveTimer=setTimeout(saveDocumentNow,650);
 }
 function saveDocumentNow(){
  clearTimeout(documentSaveTimer);
- if(!documentSaveContext||!documentDirty||documentSavePending)return;
+ if(!documentSaveContext||!documentDirty||documentSavePending||documentResetting)return;
  if(!window.opener||window.opener.closed){documentSaveStatus('Não salvo: abra pelo Tracker e mantenha essa aba aberta.',true);return;}
- const edits=documentSaveEmpty?{version:1,sheets:{}}:{version:1,sheets:Object.fromEntries(['proforma','invoice','packing'].map(id=>[id,cleanDocumentHTML(document.getElementById(id).innerHTML)]))};
- documentSaveEmpty=false;
+ const edits={version:1,sheets:Object.fromEntries(['proforma','invoice','packing'].map(id=>[id,cleanDocumentHTML(document.getElementById(id).innerHTML)]))};
  const requestId=crypto.randomUUID();documentDirty=false;documentSavePending=requestId;
  window.opener.postMessage({type:'fgl-docs-save',session:documentSaveContext.session,requestId,baseRevision:documentSaveContext.revision,edits},window.location.origin);
  documentSaveTimer=setTimeout(()=>{if(documentSavePending===requestId){documentSavePending=null;documentDirty=true;documentSaveStatus('Não salvo: confira se o Tracker continua aberto.',true);}},10000);
 }
-function resetDocumentEdits(){
- if(!documentBaseData)return;
- if(!confirm('Substituir as edições salvas pelos dados do pedido?'))return;
- applyOrderData(documentBaseData);documentSaveEmpty=true;documentDirty=true;documentSaveStatus('Salvando…');saveDocumentNow();
+function requestCurrentOrderData(){
+ if(!documentSaveContext)return Promise.resolve(documentBaseData);
+ if(!window.opener||window.opener.closed)return Promise.reject(new Error('Mantenha o Tracker aberto para buscar os dados do pedido.'));
+ return new Promise((resolve,reject)=>{
+  const requestId=crypto.randomUUID();
+  const cleanup=()=>{clearTimeout(timer);window.removeEventListener('message',onMessage);};
+  const onMessage=event=>{
+   if(event.source!==window.opener||event.origin!==location.origin)return;
+   const msg=event.data;
+   if(msg?.type!=='fgl-docs-order-data'||msg.session!==documentSaveContext.session||msg.requestId!==requestId)return;
+   cleanup();if(msg.ok&&msg.payload&&typeof msg.payload==='object')resolve(msg.payload);else reject(new Error(msg.error||'Não foi possível buscar os dados do pedido.'));
+  };
+  const timer=setTimeout(()=>{cleanup();reject(new Error('O Tracker não respondeu. Reabra os documentos e tente novamente.'));},8000);
+  window.addEventListener('message',onMessage);
+  window.opener.postMessage({type:'fgl-docs-request-order',session:documentSaveContext.session,requestId,baseRevision:documentSaveContext.revision},location.origin);
+ });
+}
+async function resetDocumentEdits(id){
+ if(!documentBaseData||!DOC_SHEET_IDS.includes(id)||documentResetting)return;
+ if(documentSavePending){documentSaveStatus('Aguarde o salvamento terminar antes de atualizar o documento.');return;}
+ const label={proforma:'PI',invoice:'CI',packing:'PL'}[id];
+ if(!confirm('Usar os dados atuais do pedido somente na '+label+'? As edições desta '+label+' serão substituídas.'))return;
+ documentResetting=true;clearTimeout(documentSaveTimer);documentSaveStatus('Buscando dados do pedido para '+label+'…');
+ document.querySelectorAll('.doc-reset-button').forEach(b=>b.disabled=true);
+ try{
+  const current=await requestCurrentOrderData();
+  documentBaseData={...current,documentEdits:null};
+  document.getElementById(id).innerHTML=DOC_TEMPLATES[id];
+  applyOrderData(documentBaseData,id);
+  bindDocumentControls(document.getElementById(id));
+  documentDirty=true;documentSaveStatus('Salvando…');
+ }catch(error){documentSaveStatus(error.message);}
+ finally{
+  documentResetting=false;document.querySelectorAll('.doc-reset-button').forEach(b=>b.disabled=false);
+  if(documentDirty)saveDocumentNow();
+ }
 }
 function initializeDocumentSave(d){
  documentBaseData={...d,documentEdits:null};
@@ -245,49 +284,44 @@ window.addEventListener('message',event=>{
 document.addEventListener('input',event=>{if(event.target.closest('.sheet'))scheduleDocumentSave();});
 window.addEventListener('pagehide',saveDocumentNow);
 window.addEventListener('beforeunload',event=>{if(documentDirty||documentSavePending){event.preventDefault();event.returnValue='';}});
-function applyOrderData(d){
+function applyOrderData(d,onlySheet){
  if(!d||typeof d!=='object')return;
  documentHydrating=true;
+ const root=onlySheet?document.getElementById(onlySheet):document;
+ const set=(name,value)=>setField(name,value,root);
  const withDefaults=(defaults,values)=>Object.fromEntries(Object.entries(defaults).map(([key,value])=>[key,values?.[key]||value]));
  const seller=withDefaults(DOC_DEFAULTS.seller,d.seller),bank=withDefaults(DOC_DEFAULTS.bank,d.bank);
- setField('seller_name',seller.name);setField('seller_address',seller.address);setField('seller_contact','Tel: '+[seller.phone,seller.email].filter(Boolean).join(' · '));
+ set('seller_name',seller.name);set('seller_address',seller.address);set('seller_contact','Tel: '+[seller.phone,seller.email].filter(Boolean).join(' · '));
  const standardSeller=seller.name===DOC_DEFAULTS.seller.name&&seller.address===DOC_DEFAULTS.seller.address;
- setField('seller_block',standardSeller?DOC_DEFAULTS.sellerBlock:[seller.name,seller.address].filter(Boolean).join('\n'));
- setField('buyer_block',d.buyer);setField('manufacturer_block',d.supplier);
- for(const [field,key] of [['bank_name','bankName'],['bank_address','bankAddress'],['beneficiary_name','beneficiaryName'],['bank_account','account'],['swift','swift']])setField(field,bank[key]);
- setField('pi_number',d.piNumber);setField('pi_date',d.piDate);setField('invoice_number',d.invoiceNumber);setField('invoice_date',d.invoiceDate||d.piDate);setField('pl_number',d.packingListNumber);setField('pl_date',d.packingListDate||d.invoiceDate||d.piDate);setField('po',d.po);setField('reference',d.reference||d.piNumber);setField('pi_validity',d.validity);
- for(const [field,key] of [['origin','origin'],['incoterm','incoterm'],['loading_port','loadingPort'],['destination_port','destinationPort'],['ncm','ncm'],['delivery','delivery'],['payment_terms','paymentTerms'],['container','container'],['seal','seal'],['vessel','vessel'],['bl','bl'],['packing_notes','packingNotes']])setField(field,d[key]??DOC_DEFAULTS[key]);
- document.querySelectorAll('[data-field="payment_balance"]').forEach(el=>{
+ set('seller_block',standardSeller?DOC_DEFAULTS.sellerBlock:[seller.name,seller.address].filter(Boolean).join('\n'));
+ set('buyer_block',d.buyer);set('manufacturer_block',d.supplier);
+ for(const [field,key] of [['bank_name','bankName'],['bank_address','bankAddress'],['beneficiary_name','beneficiaryName'],['bank_account','account'],['swift','swift']])set(field,bank[key]);
+ set('pi_number',d.piNumber);set('pi_date',d.piDate);set('invoice_number',d.invoiceNumber);set('invoice_date',d.invoiceDate||d.piDate);set('pl_number',d.packingListNumber);set('pl_date',d.packingListDate||d.invoiceDate||d.piDate);set('po',d.po);set('reference',d.reference||d.piNumber);set('pi_validity',d.validity);
+ for(const [field,key] of [['origin','origin'],['incoterm','incoterm'],['loading_port','loadingPort'],['destination_port','destinationPort'],['ncm','ncm'],['delivery','delivery'],['payment_terms','paymentTerms'],['container','container'],['seal','seal'],['vessel','vessel'],['bl','bl'],['packing_notes','packingNotes']])set(field,d[key]??DOC_DEFAULTS[key]);
+ root.querySelectorAll('[data-field="payment_balance"]').forEach(el=>{
   let copy=el.parentElement.querySelector('.payment-copy');
   if(!copy){copy=document.createElement('dd');copy.className='payment-copy';copy.contentEditable='true';copy.style.gridColumn='2';el.after(copy);}
   copy.textContent='Against copy: CI, PL & BL';
  });
- for(const [field,key] of [['payment_advance','paymentAdvance'],['payment_balance','paymentBalance'],['amount_words','amountWords'],['packing_notes','packingNotes']])document.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{
+ for(const [field,key] of [['payment_advance','paymentAdvance'],['payment_balance','paymentBalance'],['amount_words','amountWords'],['packing_notes','packingNotes']])root.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{
   const provided=d[key]!==null&&d[key]!==undefined&&String(d[key]).trim()!=='';
   el.dataset.manual=provided?'true':'false';if(provided)el.textContent=String(d[key]);
  });
- for(const id of Object.keys(DOC_COLS))fillItemsTable(id,Array.isArray(d.items)?d.items:[]);
- restoreDocumentEdits(d.documentEdits);
- // A deliberate catalog update refreshes only the corresponding field; manual doc edits survive otherwise.
- for(const [field,versionKey,valueKey] of [['buyer_block','buyerProfileVersion','buyer'],['ncm','ncmProfileVersion','ncm'],['loading_port','loadingPortVersion','loadingPort'],['destination_port','destinationPortVersion','destinationPort']]){
-  if(!d[versionKey])continue;
-  document.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{
-   if(el.dataset[versionKey]!==String(d[versionKey])){
-    // First-time empty order ports must not erase a previously edited document.
-    const isPort=field==='loading_port'||field==='destination_port';
-    if(!isPort||el.dataset[versionKey]!==undefined||d[valueKey]){
-     const value=String(d[valueKey]||'');if(el.tagName==='TEXTAREA')el.value=value;el.textContent=value;
-    }
-    el.dataset[versionKey]=String(d[versionKey]);
-   }
-  });
+ for(const id of Object.keys(DOC_COLS))if(!onlySheet||document.getElementById(id).closest('.sheet').id===onlySheet)fillItemsTable(id,Array.isArray(d.items)?d.items:[]);
+ const restored=restoreDocumentEdits(d.documentEdits,onlySheet);
+ initializeBuyerEditors(root);
+ const packing=root===document?document.getElementById('packing'):root.id==='packing'?root:null;
+ if(packing&&!packing.querySelector('[data-field="wooden_package"]')){
+  const statement=document.createElement('p');statement.className='wooden-package';statement.contentEditable='true';statement.dataset.field='wooden_package';statement.textContent='WOODEN PACKAGE: NOT APPLICABLE (NOT USED)';
+  const lower=packing.querySelector('.lower');if(lower)lower.before(statement);else packing.append(statement);
  }
- initializeBuyerEditors();
+ root.querySelectorAll('[data-field="wooden_package"]').forEach(el=>el.dataset.empty=String(!el.textContent.trim()));
  if(d.documentNumberingManaged){
-  for(const [field,key] of [['pi_number','piNumber'],['invoice_number','invoiceNumber'],['pl_number','packingListNumber']])document.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{el.textContent=d[key]||'';el.contentEditable='false';el.title='Numeração oficial: emitir ou registrar na Identificação do pedido.';});
+  for(const [field,key] of [['pi_number','piNumber'],['invoice_number','invoiceNumber'],['pl_number','packingListNumber']])root.querySelectorAll('[data-field="'+field+'"]').forEach(el=>{if(!restored.has(el.closest('.sheet').id))el.textContent=d[key]||'';el.contentEditable='false';el.title='Numeração oficial: emitir ou registrar na Identificação do pedido.';});
  }
 
- if(d.deliverySource==='readiness')document.querySelectorAll('[data-field="delivery"]').forEach(el=>{
+ if(d.deliverySource==='readiness')root.querySelectorAll('[data-field="delivery"]').forEach(el=>{
+  if(restored.has(el.closest('.sheet').id))return;
   const current=el.textContent.trim();
   if(el.dataset.manual==='true')return;
   if(el.dataset.deliverySource==='readiness'||!current||current===d.delivery||(d.previousDeliveryDates||[]).includes(current)){el.textContent=d.delivery||'';el.dataset.deliverySource='readiness';}
@@ -296,6 +330,8 @@ function applyOrderData(d){
  documentObserver?.takeRecords();documentHydrating=false;
 }
 for(const id of Object.keys(DOC_COLS)){const table=document.getElementById(id);table.querySelectorAll('thead th[data-col]').forEach(addColumnRemove);}
+const DOC_SHEET_IDS=['proforma','invoice','packing'];
+const DOC_TEMPLATES=Object.fromEntries(DOC_SHEET_IDS.map(id=>[id,document.getElementById(id).innerHTML]));
 applyOrderData({});
 
 document.addEventListener('focusout',e=>{const cell=e.target.closest('td[data-col]');if(!cell||['desc','sku','dimensions'].includes(cell.dataset.col)||cell.dataset.col.startsWith('extra_'))return;const value=parseDocNumber(cell.textContent);if(value!==null)cell.textContent=cellFormat(cell.dataset.col,value);});
