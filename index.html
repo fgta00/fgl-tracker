@@ -233,7 +233,7 @@ body.dark .toggle-grp button{background:var(--card);color:var(--ink3)}
   .logo{font-size:.85rem}
   #auth-status2{display:none}
   .hdr-r .btn-bkp{padding:.3rem .45rem;font-size:.62rem}
-  /* subheader (Controle Interno/Financeiro + busca) pode quebrar linha —
+  /* subheader (Dashboard/Financeiro + busca) pode quebrar linha —
      nada depende da altura fixa dela, o JS mede em runtime */
   .subheader{flex-wrap:wrap;height:auto;padding:.5rem .8rem}
   .tb{gap:.3rem}
@@ -324,9 +324,21 @@ body.dark #login-screen{background:linear-gradient(135deg,#020617 0%,var(--navy)
 #ovl-finpop .fa-entry-submit{display:flex;justify-content:flex-end;margin-top:0}
 #ovl-finpop .fa-entry-submit .bsm{width:174px!important;height:34px!important;margin:0!important;padding:6px 10px!important;font:600 12px/20px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;border:1px solid var(--navy)!important;border-radius:6px!important;background:var(--navy)!important;color:#fff!important}
 
+
+/* Read-only previews for Dashboard action icons. */
+#asia-action-preview{position:fixed;z-index:10020;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;background:var(--card,#fff);color:var(--ink);border:1px solid var(--bdr2);border-radius:10px;box-shadow:0 8px 28px #0002;padding:14px;pointer-events:none;font-size:12px;line-height:1.45}
+#asia-action-preview[hidden]{display:none}
+#asia-action-preview strong{display:block;font-size:13px;margin-bottom:8px}
+.asia-preview-row{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
+.asia-preview-row span{color:var(--ink3)}
+.asia-preview-row b{text-align:right;font-weight:500;overflow-wrap:anywhere;min-width:0}
+.asia-preview-note{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;max-height:110px;overflow:hidden}
+.asia-preview-doc{padding:7px 0;border-top:1px solid var(--bdr)}
+.asia-preview-hint{margin-top:10px;color:var(--ink3);font-size:11px}
+@media print{#asia-action-preview{display:none!important}}
 </style>
 <style id="prod-asia-ui-v1">
-/* Refinamento visual do Controle Interno — sem alterar lógica ou dados. */
+/* Refinamento visual do Dashboard — sem alterar lógica ou dados. */
 header{height:46px;padding:0 1rem;gap:.65rem;box-shadow:0 1px 5px rgba(0,0,0,.25)}
 .subheader{top:46px;padding:.18rem 1rem;min-height:42px}
 .tab{padding:0 .78rem;font-size:.7rem}.stab{padding:.48rem .8rem;font-size:.69rem}
@@ -560,7 +572,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
   </div>
 </header>
 <div class="subheader">
-  <button class="stab active" onclick="showTab('internal')">Controle Interno</button>
+  <button class="stab active" onclick="showTab('internal')">Dashboard</button>
   <button class="stab" onclick="showTab('financeiro')" id="tab-fin">Financeiro</button>
   <div style="flex:1"></div>
   <button class="btn-bkp" onclick="openCalPopup()" title="Calendário de milestones" aria-label="Abrir calendário de milestones">📅</button>
@@ -626,7 +638,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
   </div>
 </div>
 
-<!-- ═══ VISÃO CLIENTE (agora uma opção dentro de Controle Interno) ═══ -->
+<!-- ═══ VISÃO CLIENTE (agora uma opção dentro de Dashboard) ═══ -->
 <div id="view-client" style="display:none">
   <div class="tb">
     <input id="cli-q" placeholder="🔍 Buscar PO, produto…" oninput="renderClient()">
@@ -1515,7 +1527,7 @@ function docEventDueDate(o,ev){
 // Retorna {ev,due,daysUntil,level,doneDate} do evento pendente mais urgente, ou null se não houver nenhum
 // Se o evento tem finRef/finType, considera confirmado automaticamente quando existir
 // um lançamento de Financeiro (ledger=pagamento / receipts=recebimento) pro mesmo IP/PO
-// com Ref igual à tag padronizada — sem precisar confirmar manualmente em Controle Interno.
+// com Ref igual à tag padronizada — sem precisar confirmar manualmente em Dashboard.
 function docEventFinAutoDone(o,ev){
   if(!ev.finRef)return false;
   const p=linkPay(o);if(!p)return false;
@@ -2169,9 +2181,9 @@ function renderInternal(){
         </div>`;
         inner+=docEventsChecklistHTML(o);
         inner+=`<div class="sit-actions" style="display:flex;justify-content:flex-end;gap:11px;margin-top:2px;padding-top:4px;border-top:1px dashed var(--bdr)">
-          <button onclick="openOrderModal(${o.num})" title="Editar pedido (ficha completa)" aria-label="Editar pedido ${o.num}" style="background:none;border:none;padding:0;line-height:1;cursor:pointer;color:var(--ink3)">${icoEdit(18)}</button>
-          <button onclick="${o.pi?`openFinPopup('${esc(o.pi)}')`:''}" ${o.pi?'':'disabled'} title="${o.pi?'Ver Financeiro deste IP':'Sem IP vinculada ainda'}" aria-label="${o.pi?'Ver Financeiro deste IP':'Sem IP vinculada ainda'}" style="background:none;border:none;padding:0;line-height:1;cursor:${o.pi?'pointer':'not-allowed'};color:${o.pi?'var(--ink3)':'var(--ink4)'}"><span aria-hidden="true" style="display:inline-block;width:18px;font-size:18px;font-weight:600;text-align:center">$</span></button>
-          <button onclick="${o.pi?`gerarDocsFromPI('${esc(o.pi)}')`:''}" ${o.pi?'':'disabled'} title="${o.pi?'Gerar PI/CI/PL':'Sem IP vinculada ainda'}" aria-label="${o.pi?'Gerar PI/CI/PL':'Sem IP vinculada ainda'}" style="background:none;border:none;padding:0;line-height:1;cursor:${o.pi?'pointer':'not-allowed'};color:${o.pi?'var(--ink3)':'var(--ink4)'}">${icoFolder(18)}</button>
+          <button data-asia-preview="order" data-order-num="${o.num}" onclick="openOrderModal(${o.num})" title="Editar pedido (ficha completa)" aria-label="Editar pedido ${o.num}" style="background:none;border:none;padding:0;line-height:1;cursor:pointer;color:var(--ink3)">${icoEdit(18)}</button>
+          <button data-asia-preview="finance" data-order-num="${o.num}" onclick="${o.pi?`openFinPopup('${esc(o.pi)}')`:''}" ${o.pi?'':'disabled'} title="${o.pi?'Ver Financeiro deste IP':'Sem IP vinculada ainda'}" aria-label="${o.pi?'Ver Financeiro deste IP':'Sem IP vinculada ainda'}" style="background:none;border:none;padding:0;line-height:1;cursor:${o.pi?'pointer':'not-allowed'};color:${o.pi?'var(--ink3)':'var(--ink4)'}"><span aria-hidden="true" style="display:inline-block;width:18px;font-size:18px;font-weight:600;text-align:center">$</span></button>
+          <button data-asia-preview="docs" data-order-num="${o.num}" onclick="${o.pi?`gerarDocsFromPI('${esc(o.pi)}')`:''}" ${o.pi?'':'disabled'} title="${o.pi?'Gerar PI/CI/PL':'Sem IP vinculada ainda'}" aria-label="${o.pi?'Gerar PI/CI/PL':'Sem IP vinculada ainda'}" style="background:none;border:none;padding:0;line-height:1;cursor:${o.pi?'pointer':'not-allowed'};color:${o.pi?'var(--ink3)':'var(--ink4)'}">${icoFolder(18)}</button>
         </div>`;
         inner+=`</div>`;
         return`<div style="display:flex;background:${bgTint};width:100%" onmouseover="this.querySelector('.snz-btn')&&(this.querySelector('.snz-btn').style.opacity=1)" onmouseout="this.querySelector('.snz-btn')&&(this.querySelector('.snz-btn').style.opacity=0)"><div style="width:5px;background:${urgCol};flex-shrink:0"></div>${inner}</div>`;
@@ -2586,7 +2598,7 @@ function onLCamadaChange(){
       const tF=av[layer]||0,paid=piPaid(pi,layer),falta=Math.max(0,tF-paid);
       const fxBadge=o&&o.cambioCamadas
         ?`<span style="display:inline-block;background:var(--ltblue);color:var(--blue);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">câmbio ${o.cambioCamadas}</span>`
-        :`<span style="display:inline-block;background:var(--ltred);color:var(--red);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">⚠ câmbio das camadas não definido — edite o pedido (✏️ na Controle Interno)</span>`;
+        :`<span style="display:inline-block;background:var(--ltred);color:var(--red);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">⚠ câmbio das camadas não definido — edite o pedido (✏️ na Dashboard)</span>`;
       ctx.innerHTML=`Total ${layer==='rf'?'RF':'Trading'} <b>${fUSD(tF)}</b> (R$ ${((layer==='rf'?o?.custoImportacaoRF:o?.custoTrading)||0).toFixed(2)}) · pago <b style="color:var(--green)">${fUSD(paid)}</b> · falta <b style="color:var(--red)">${fUSD(falta)}</b>${fxBadge}`;
     }
   } else if(ctx) ctx.innerHTML='';
@@ -2600,7 +2612,7 @@ function onRpiChange(){
   if(p&&ctx){const tV=pTotalVenda(p),recv=piReceived(pi),falta=Math.max(0,tV-recv);
     const fxBadge=isIpC(pi)?(o&&o.cambioVenda
       ?`<span style="display:inline-block;background:var(--ltblue);color:var(--blue);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">câmbio ${o.cambioVenda}</span>`
-      :`<span style="display:inline-block;background:var(--ltred);color:var(--red);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">⚠ câmbio de venda não definido — edite o pedido (✏️ na Controle Interno)</span>`):'';
+      :`<span style="display:inline-block;background:var(--ltred);color:var(--red);font-weight:700;padding:.1rem .4rem;border-radius:4px;margin-left:.3rem">⚠ câmbio de venda não definido — edite o pedido (✏️ na Dashboard)</span>`):'';
     ctx.innerHTML=tV>0?`Total venda <b>${fUSD(tV)}</b> · recebido <b style="color:var(--green)">${fUSD(recv)}</b> · falta <b style="color:var(--red)">${fUSD(falta)}</b>${fxBadge}`:'Sem preço de venda definido';
   } else if(ctx) ctx.innerHTML='';
 }
@@ -3777,7 +3789,7 @@ function renderAll(){
   renderSummary();renderInternal();renderClient();populateStatusDropdowns();populateDatalistsMestre();
   const nAlerts=calcAlerts().length;
   const tabInt=document.querySelectorAll('.stab')[0];
-  if(tabInt)tabInt.innerHTML=nAlerts>0?`Controle Interno <span style="background:var(--red);color:#fff;border-radius:999px;font-size:.58rem;padding:.1rem .42rem;margin-left:.3rem;font-weight:700">${nAlerts}</span>`:'Controle Interno';
+  if(tabInt)tabInt.innerHTML=nAlerts>0?`Dashboard <span style="background:var(--red);color:#fff;border-radius:999px;font-size:.58rem;padding:.1rem .42rem;margin-left:.3rem;font-weight:700">${nAlerts}</span>`:'Dashboard';
   if(window._intStickySync)_intStickySync();
 }
 /* ══════════════════════════════════════
@@ -4036,5 +4048,62 @@ function operationBalanceHTML(o,p){
 </script>
 <script>
 (()=>{const align=()=>{const tab=[...document.querySelectorAll('header .tabs .tab')].find(el=>el.getClientRects().length&&getComputedStyle(el).display!=='none');if(!tab)return;const left=tab.getBoundingClientRect().left+(parseFloat(getComputedStyle(tab).paddingLeft)||0);document.documentElement.style.setProperty('--workspace-menu-left',left+'px');};align();window.addEventListener('resize',align);const head=document.querySelector('header');if(head){new MutationObserver(align).observe(head,{attributes:true,subtree:true,attributeFilter:['style','class']});new ResizeObserver(align).observe(head);}})();
+
+// Preview only: no form opening, document generation, network access or writes.
+let asiaPreviewTimer=null,asiaPreviewAnchor=null;
+function hideAsiaActionPreview(){
+ clearTimeout(asiaPreviewTimer);asiaPreviewAnchor=null;
+ const panel=document.getElementById('asia-action-preview');if(panel)panel.hidden=true;
+}
+function asiaPreviewContent(o,kind){
+ const row=(label,value)=>'<div class="asia-preview-row"><span>'+esc(label)+'</span><b>'+esc(String(value??'—'))+'</b></div>';
+ const p=linkPay(o),clients=operationClients(o);
+ let html='<strong>'+esc((kind==='finance'?'Financeiro':kind==='docs'?'Documentos':'Pedido')+' · '+(o.pi||'Sem IP'))+'</strong>';
+ if(kind==='order'){
+  html+=row('Cliente',clients.map(c=>c.client).filter(Boolean).join(' · ')||'—');
+  html+=row('Fornecedor',orderSupplierNames(o).join(' · ')||o.supplier||'—');
+  html+=row('Status',o.status||'—');
+  html+=row('PO cliente',clients.map(c=>c.po).filter(Boolean).join(' · ')||'—');
+  const items=operationRows(o);html+=row('Produtos / quantidade',items.length+' / '+fN(items.reduce((sum,r)=>sum+(Number(r.qty)||0),0)));
+  html+=row('Loading / destination',[o.loadingPort,o.destinationPort].filter(Boolean).join(' → ')||'—');
+  if(o.notes)html+='<div class="asia-preview-note">'+esc(o.notes)+'</div>';
+ }else if(kind==='finance'){
+  if(!p)html+='<div>Sem financeiro vinculado.</div>';
+  else{const buy=pTotalFornAV(p),sell=pTotalVenda(p),paid=piPaid(p.pi),received=piReceived(p.pi);
+   html+=row('Compra',fUSD(buy))+row('Pago',fUSD(paid))+row('Saldo a pagar',fUSD(financeBalance(buy,paid)));
+   html+=row('Venda',fUSD(sell))+row('Recebido',fUSD(received))+row('Saldo a receber',fUSD(financeBalance(sell,received)));
+  }
+ }else{
+  for(const c of clients){
+   html+='<div class="asia-preview-doc">'+row('Cliente',c.client||'—')+row('PI',c.fyPiNumber||'Não emitida')+row('CI / PL',c.fyCiNumber||'Não emitida');
+   const sheets=c.documentEdits?.sheets||{};
+   html+=row('Edições salvas',[['proforma','PI'],['invoice','CI'],['packing','PL']].filter(([key])=>sheets[key]).map(([,label])=>label).join(' · ')||'Nenhuma')+'</div>';
+  }
+ }
+ return html+'<div class="asia-preview-hint">Clique no ícone para abrir.</div>';
+}
+function showAsiaActionPreview(anchor){
+ if(!anchor.isConnected||anchor.disabled)return;
+ const o=orders.find(item=>String(item.num)===anchor.dataset.orderNum);if(!o)return;
+ let panel=document.getElementById('asia-action-preview');
+ if(!panel){panel=document.createElement('div');panel.id='asia-action-preview';panel.setAttribute('role','tooltip');document.body.appendChild(panel);}
+ panel.innerHTML=asiaPreviewContent(o,anchor.dataset.asiaPreview);panel.hidden=false;
+ const r=anchor.getBoundingClientRect(),box=panel.getBoundingClientRect();
+ panel.style.left=Math.max(12,Math.min(r.right-box.width,innerWidth-box.width-12))+'px';
+ panel.style.top=Math.max(12,r.top-box.height-10>=12?r.top-box.height-10:Math.min(r.bottom+10,innerHeight-box.height-12))+'px';
+ anchor.setAttribute('aria-describedby',panel.id);
+}
+function scheduleAsiaActionPreview(anchor){
+ hideAsiaActionPreview();asiaPreviewAnchor=anchor;
+ asiaPreviewTimer=setTimeout(()=>{if(asiaPreviewAnchor===anchor)showAsiaActionPreview(anchor);},250);
+}
+document.addEventListener('mouseover',event=>{const b=event.target.closest?.('[data-asia-preview]');if(b&&!b.contains(event.relatedTarget)){b.dataset.previewTitle=b.getAttribute('title')||b.dataset.previewTitle||'';b.removeAttribute('title');scheduleAsiaActionPreview(b);}});
+document.addEventListener('mouseout',event=>{const b=event.target.closest?.('[data-asia-preview]');if(b&&!b.contains(event.relatedTarget)){b.removeAttribute('aria-describedby');hideAsiaActionPreview();}});
+document.addEventListener('focusin',event=>{if(event.target.matches?.('[data-asia-preview]'))scheduleAsiaActionPreview(event.target);});
+document.addEventListener('focusout',hideAsiaActionPreview);
+document.addEventListener('click',hideAsiaActionPreview,true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')hideAsiaActionPreview();});
+window.addEventListener('scroll',hideAsiaActionPreview,true);window.addEventListener('resize',hideAsiaActionPreview);
+new MutationObserver(()=>{if(asiaPreviewAnchor&&!asiaPreviewAnchor.isConnected)hideAsiaActionPreview();}).observe(document.body,{childList:true,subtree:true});
 </script></body>
 </html>
