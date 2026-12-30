@@ -3185,7 +3185,7 @@ function gerarDocs(num,clientId){
   if(client&&['PI','CIPL'].some(kind=>client[kind==='PI'?'fyPiNumber':'fyCiNumber']&&!client.fyNumbersRegistered?.[kind])){openOrderModal(baseOrder.num);toast('Registre a referência FY deste cliente antes de abrir os documentos.','warn');return;}
   const payload=buildOrderDocumentPayload(baseOrder,client);
   if(!payload){toast('⚠ Este pedido não tem produtos lançados','err');return;}
-  const win=window.open('export-docs.html?v=67','_blank');
+  const win=window.open('export-docs.html?v=68','_blank');
   if(!win){toast('⚠ Pop-up bloqueado — libere pop-ups para este site e tente de novo','err');return;}
   const TRACKER_ORIGIN=window.location.origin;
   const docToken=crypto.randomUUID();

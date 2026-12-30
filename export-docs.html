@@ -28,6 +28,8 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line
 @media print{.wooden-package:empty,.wooden-package[data-empty="true"]{display:none!important}.wooden-package:empty:before,.wooden-package[data-empty="true"]:before{content:none!important}}
 .doc-reset-controls{display:flex;align-items:center;gap:6px;white-space:nowrap}.doc-reset-controls span{font-size:12px;color:#555;margin-right:2px}.doc-reset-controls button{padding:7px 10px}.doc-reset-controls button:disabled{opacity:.5;cursor:wait}.wooden-package{font-size:11px;line-height:1.4;margin:4mm 0 0;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.4em}
 .manufacturer{margin:-3mm 0 5mm;font-size:11px;line-height:1.4;break-inside:avoid}.manufacturer h2{font-size:11px;margin:0 0 1mm}.manufacturer p{white-space:pre-wrap;margin:0}@media print{.manufacturer:has(p:empty){display:none}}
+@media print{#proforma .manufacturer{display:none!important}}
+[data-field=advance_percent]{display:inline-block;min-width:1.5em;text-align:right}[data-field=advance_percent]:focus{outline:1px solid #82aaca}[data-field=advance_percent][aria-invalid=true]{outline:1px solid #b23b3b}
 </style><div class="toolbar"><div><b>Export Docs · PI / CI / PL</b><small>Edite os campos diretamente · Imprimir / Salvar PDF</small></div><nav><a href="#proforma">PI</a><a href="#invoice">CI</a><a href="#packing">PL</a></nav><div class="doc-reset-controls"><span>Usar dados do pedido:</span><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('proforma')" title="Atualizar somente a PI com os dados do pedido">PI</button><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('invoice')" title="Atualizar somente a CI com os dados do pedido">CI</button><button type="button" class="doc-reset-button" onclick="resetDocumentEdits('packing')" title="Atualizar somente a PL com os dados do pedido">PL</button></div><span id="doc-save-status" role="status" style="font-size:11px;color:#555"></span><button id="doc-save-retry" onclick="saveDocumentNow()" hidden>Tentar salvar</button><button onclick="window.print()">Imprimir / Salvar PDF</button></div><details class="optional-fields no-print"><summary>Campos adicionais</summary><p>Validity</p><div contenteditable="true" data-field="pi_validity" data-placeholder="Validity (optional)"></div></details><main class="sheet" id="proforma"><header class="head"><div><p class="seller-title" contenteditable="true" data-field="seller_name" data-placeholder="Seller name"></p><p contenteditable="true" data-field="seller_address" data-placeholder="Address"></p><p contenteditable="true" data-field="seller_contact" data-placeholder="Telephone · Email"></p></div><div class="right"><h1>PROFORMA INVOICE</h1><p class="meta-row document-ref"><span>N° </span><span contenteditable="true" data-field="pi_number" data-placeholder="—"></span><span> / PO </span><span contenteditable="true" data-field="po" data-placeholder="—"></span></p><p class="meta-row"><span>Date: </span><span contenteditable="true" data-field="pi_date" data-placeholder="—"></span><span> · Ref: </span><span contenteditable="true" data-field="reference" data-placeholder="—"></span></p><button class="no-print add-control" onclick="addMetaRow(this)">+ Campo</button></div></header>
 <div class="parties"><section><h2>SELLER</h2><div contenteditable="true" data-field="seller_block" data-placeholder="Seller address"></div></section><section><h2>BUYER</h2><textarea class="buyer-input" data-field="buyer_block" rows="4" aria-label="Buyer: name, address, document" placeholder="Buyer name, address, document"></textarea><div class="buyer-print" aria-hidden="true"></div></section></div>
 <section class="manufacturer"><h2>MANUFACTURER</h2><p contenteditable="true" data-field="manufacturer_block" data-placeholder="Manufacturer (if required)"></p></section><div class="table-controls no-print"><button onclick="addRow('tbl-pi')">+ Linha</button><button onclick="addColumn('tbl-pi')">+ Coluna</button></div><table id="tbl-pi"><thead><tr><th>#</th><th contenteditable="true" data-col="desc">Description</th><th contenteditable="true" data-col="sku">Ref / EAN</th><th contenteditable="true" data-col="qty">Qty (pcs)</th><th contenteditable="true" data-col="cartons">Cartons</th><th contenteditable="true" data-col="unitPrice">Unit Price (USD)</th><th contenteditable="true" data-col="total">Total (USD)</th><th class="no-print action-col"></th></tr></thead><tbody></tbody><tfoot></tfoot></table>
@@ -111,11 +113,51 @@ function updatePackingRow(row){
  const cbmCell=row.querySelector('[data-col="cbm"]');
  if(cbmCell&&row.dataset.autoCbm==='true')cbmCell.textContent=cartons!==null&&row.dataset.cbmPerCarton?formatNum(cartons*Number(row.dataset.cbmPerCarton),2):'';
 }
+
+function piAdvancePercent(sheet){
+ const el=sheet.querySelector('[data-field=advance_percent]');if(!el)return 30;
+ const raw=el.textContent.trim().replace(',','.');
+ const n=raw===''?NaN:Number(raw);return Number.isFinite(n)&&n>=0&&n<=100?n:null;
+}
+function initializePiAdvance(){
+ const sheet=document.getElementById('proforma'),advance=sheet.querySelector('[data-field=payment_advance]'),balance=sheet.querySelector('[data-field=payment_balance]');
+ const label=advance?.previousElementSibling,balanceLabel=balance?.previousElementSibling;
+ if(!label||label.tagName!=='DT')return;
+ let percent=label.querySelector('[data-field=advance_percent]');
+ if(!percent){
+  const text=label.textContent,match=text.match(/^\s*(\d+(?:[.,]\d+)?)\s*%/),value=match?Number(match[1].replace(',','.')):30;
+  percent=document.createElement('span');percent.dataset.field='advance_percent';percent.contentEditable='true';percent.setAttribute('role','textbox');percent.setAttribute('aria-label','Percentual de adiantamento da PI');percent.textContent=String(value>=0&&value<=100?value:30);
+  label.contentEditable='false';label.replaceChildren(percent,document.createTextNode(match?text.slice(match[0].length).replace(/^/,'%'):'% advance:'));
+ }
+ const value=piAdvancePercent(sheet);if(value===null)percent.textContent=percent.dataset.validPercent||'30';
+ percent.dataset.validPercent=String(piAdvancePercent(sheet));
+ if(balanceLabel?.tagName==='DT')balanceLabel.dataset.balancePercentLabel='true';
+}
+function updatePiAdvance(event){
+ const percent=event.target.closest?.('[data-field=advance_percent]');if(!percent)return;
+ const sheet=percent.closest('.sheet');if(sheet?.id!=='proforma')return;
+ const value=piAdvancePercent(sheet);
+ percent.setAttribute('aria-invalid',String(value===null));
+ if(value===null){percent.title='Informe um percentual entre 0 e 100.';return;}
+ percent.dataset.validPercent=String(value);percent.removeAttribute('title');
+ const advance=sheet.querySelector('[data-field=payment_advance]'),balance=sheet.querySelector('[data-field=payment_balance]');
+ if(advance)advance.dataset.manual='false';if(balance)balance.dataset.manual='false';
+ const label=sheet.querySelector('[data-balance-percent-label]');if(label)label.textContent=String(Number((100-value).toFixed(6))).replace('.',',')+'% docs:';
+ updateFinancialFields(sheet.querySelector('table'));
+}
+document.addEventListener('input',updatePiAdvance);
+document.addEventListener('focusout',event=>{
+ const percent=event.target.closest?.('[data-field=advance_percent]');if(!percent||piAdvancePercent(percent.closest('.sheet'))!==null)return;
+ percent.textContent=percent.dataset.validPercent||'30';updatePiAdvance({target:percent});
+});
+
 function updateFinancialFields(table){
  const sheet=table.closest('.sheet');if(sheet.id==='packing')return;
  const total=sumColumn(table,'total');
  const cents=total===null?null:Math.round((total+Number.EPSILON)*100);
- const advance=cents===null?null:Math.round(cents*0.30);
+ const percent=sheet.id==='proforma'?piAdvancePercent(sheet):30;
+ if(percent===null)return;
+ const advance=cents===null?null:Math.round(cents*percent/100);
  for(const [field,value] of [['amount_words',amountInWords(total)],['payment_advance',advance===null?'':'USD '+formatNum(advance/100,2)],['payment_balance',cents===null?'':'USD '+formatNum((cents-advance)/100,2)]]){
   const el=sheet.querySelector('[data-field="'+field+'"]');
   if(el&&el.dataset.manual!=='true')el.textContent=value;
@@ -336,6 +378,7 @@ function applyOrderData(d,onlySheet){
  root.querySelectorAll('[data-field=ncm]').forEach(el=>{el.dataset.itemMapping=Array.isArray(d.items)&&d.items.some(i=>i.ncm)?'true':'false';el.dataset.manual='false';});
  for(const id of Object.keys(DOC_COLS))if(!onlySheet||document.getElementById(id).closest('.sheet').id===onlySheet)fillItemsTable(id,Array.isArray(d.items)?d.items:[]);
  const restored=restoreDocumentEdits(d.documentEdits,onlySheet);
+ if(!onlySheet||onlySheet==='proforma')initializePiAdvance();
  initializeBuyerEditors(root);
  const packing=root===document?document.getElementById('packing'):root.id==='packing'?root:null;
  if(packing&&!packing.querySelector('[data-field="wooden_package"]')){
