@@ -871,7 +871,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
     <p class="master-doc-hint">Preenche BUYER na PI, CI e PL. Use Enter para separar as linhas.</p>
    </div>
 <div id="master-supplier-fields" hidden><div class="ff"><label>País</label><input id="master-supplier-country"></div><div class="ff"><label>Contato</label><input id="master-supplier-contact"></div><div class="ff"><label>E-mail</label><input id="master-supplier-email"></div><div class="ff"><label>Telefone</label><input id="master-supplier-phone"></div><div class="ff"><label>Observações internas</label><textarea id="master-supplier-notes" rows="3"></textarea></div></div>
-   <div id="master-product-doc-fields"><div class="ff"><label>NCM do produto</label><input id="master-docs-ncm" inputmode="numeric" maxlength="14" placeholder="0000.00.00"></div><p class="master-doc-hint">Será sugerido ao selecionar este produto em uma operação e preencherá os documentos.</p></div>
+   <div id="master-product-doc-fields"><div class="ff"><label>NCM do produto</label><input id="master-docs-ncm" inputmode="numeric" maxlength="14" placeholder="0000.00.00"></div><p class="master-doc-hint">Dados sugeridos ao selecionar o produto em novos pedidos. Podem ser ajustados em cada operação.</p><div class="product-packing-profile" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><div class="ff"><label>Caixa · comprimento (cm)</label><input id="master-packing-cartonLength" type="number" min="0" step="any"></div><div class="ff"><label>Caixa · largura (cm)</label><input id="master-packing-cartonWidth" type="number" min="0" step="any"></div><div class="ff"><label>Caixa · altura (cm)</label><input id="master-packing-cartonHeight" type="number" min="0" step="any"></div><div class="ff"><label>Quantidade por caixa</label><input id="master-packing-unitsPerCarton" type="number" min="0" step="1"></div><div class="ff"><label>GW por caixa (kg)</label><input id="master-packing-grossWeightPerCarton" type="number" min="0" step="any"></div><div class="ff"><label>NW por caixa (kg)</label><input id="master-packing-netWeightPerCarton" type="number" min="0" step="any"></div></div><div class="ff"><label>Preço por</label><select id="master-packing-priceBasis"><option value="unit">Unidade</option><option value="carton">Caixa</option></select></div></div>
    <div class="master-doc-actions"><button class="bsm" type="button" onclick="closeOvl('master-docs')">Cancelar</button><button class="bsm" type="button" onclick="saveMasterDocumentProfile()">Salvar cadastro</button></div>
   </div>
  </div>
@@ -2892,6 +2892,7 @@ function updateProductBasis(row){
  for(const [key,label] of [['qty',carton?'Caixas':'Quantidade (un.)'],['priceForn',carton?'Compra USD/caixa':'Compra USD/un.'],['priceCli',carton?'Venda USD/caixa':'Venda USD/un.']])row.querySelector('[data-item-field="'+key+'"]').previousElementSibling.textContent=label;
  updatePreview();
 }
+function openProductProfileFromOrder(button){openMasterDocumentProfile('prod',button.closest('.prodrow').querySelector('[data-item-field=desc]').value);}
 function openSupplierProfileFromOrder(button){openMasterDocumentProfile('forn',button.closest('.prodrow').querySelector('[data-item-supplier]').value);}
 function supplierDocumentText(name){const p=supplierProfiles[orderSuggestionKey(name)];return p?[p.documentName||name,p.documentAddress,p.country,p.contact?'Contact: '+p.contact:'',p.phone?'Tel: '+p.phone:'',p.email].filter(Boolean).join('\n'):name||'';}
 
@@ -2901,7 +2902,7 @@ function addProdRow(desc='',ref='',qty=0,pForn=0,pCli=0,plates=0,sample=0,packin
  const row=document.createElement('div');row.className='prodrow';row._itemMeta={...packing};
  const factor=itemPriceFactor(packing);qty=qty/factor;pForn=Number((pForn*factor).toFixed(10));pCli=Number((pCli*factor).toFixed(10));
  const input=(key,label,value,type='text',extra='')=>'<label><span class="plbl">'+label+'</span><input data-item-field="'+key+'" type="'+type+'" value="'+esc(String(value??''))+'" '+extra+' oninput="'+(key==='desc'?'fillProductPacking(this);':'')+'updatePreview()"></label>';
- row.innerHTML='<div class="order-product-main">'+input('desc','Produto',desc,'text','list="dl-prod" placeholder="Selecionar ou digitar"')+input('ref','Ref. produto',ref)+ '<label><span class="plbl">Fornecedor <button type="button" class="master-inline-btn" title="Ficha do fornecedor" onclick="openSupplierProfileFromOrder(this)">✎</button></span><input data-item-supplier list="mo-sup-list" value="'+esc(packing.supplier||'')+'" placeholder="Selecionar ou digitar"></label>'+input('supplierReference','Ref. fornecedor',packing.supplierReference||'')+input('supplierOrderNumber','PO Fornecedor',packing.supplierOrderNumber||'')+'<label><span class="plbl">Preço por</span><select data-price-basis onchange="updateProductBasis(this.closest(&quot;.prodrow&quot;))"><option value="unit">Unidade</option><option value="carton" '+(packing.priceBasis==='carton'?'selected':'')+'>Caixa</option></select></label>'+input('qty',packing.priceBasis==='carton'?'Caixas':'Quantidade (un.)',qty||'','number','min="1" step="1"')+input('priceForn',packing.priceBasis==='carton'?'Compra USD/caixa':'Compra USD/un.',pForn||'','number','min="0" step="any"')+input('priceCli',packing.priceBasis==='carton'?'Venda USD/caixa':'Venda USD/un.',pCli||'','number','min="0" step="any"')+'<button class="rm" type="button" onclick="this.closest(&quot;.prodrow&quot;).remove();updatePreview()" aria-label="Remover produto">×</button></div>'+
+ row.innerHTML='<div class="order-product-main">'+input('desc','Produto <button type="button" class="master-inline-btn" title="Ficha do produto" onclick="openProductProfileFromOrder(this)">✎</button>',desc,'text','list="dl-prod" placeholder="Selecionar ou digitar"')+input('ref','Ref. produto',ref)+ '<label><span class="plbl">Fornecedor <button type="button" class="master-inline-btn" title="Ficha do fornecedor" onclick="openSupplierProfileFromOrder(this)">✎</button></span><input data-item-supplier list="mo-sup-list" value="'+esc(packing.supplier||'')+'" placeholder="Selecionar ou digitar"></label>'+input('supplierReference','Ref. fornecedor',packing.supplierReference||'')+input('supplierOrderNumber','PO Fornecedor',packing.supplierOrderNumber||'')+'<label><span class="plbl">Preço por</span><select data-price-basis onchange="updateProductBasis(this.closest(&quot;.prodrow&quot;))"><option value="unit">Unidade</option><option value="carton" '+(packing.priceBasis==='carton'?'selected':'')+'>Caixa</option></select></label>'+input('qty',packing.priceBasis==='carton'?'Caixas':'Quantidade (un.)',qty||'','number','min="1" step="1"')+input('priceForn',packing.priceBasis==='carton'?'Compra USD/caixa':'Compra USD/un.',pForn||'','number','min="0" step="any"')+input('priceCli',packing.priceBasis==='carton'?'Venda USD/caixa':'Venda USD/un.',pCli||'','number','min="0" step="any"')+'<button class="rm" type="button" onclick="this.closest(&quot;.prodrow&quot;).remove();updatePreview()" aria-label="Remover produto">×</button></div>'+
  '<div class="order-pack-row"><div class="order-carton-size"><span class="plbl">Caixa C × L × A (cm)</span><div>'+['cartonLength','cartonWidth','cartonHeight'].map((key,i)=>'<input type="number" data-packing="'+key+'" aria-label="'+key+'" placeholder="'+['C','L','A'][i]+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()">').join('<span>×</span>')+'</div></div>'+[['unitsPerCarton','Un./caixa'],['grossWeightPerCarton','GW/caixa (kg)'],['netWeightPerCarton','NW/caixa (kg)']].map(([key,label])=>'<label><span class="plbl">'+label+'</span><input type="number" data-packing="'+key+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()"></label>').join('')+input('ncm','NCM',packing.ncm??productPackingFor(desc)?.ncm??'','text','inputmode="numeric" maxlength="14" placeholder="0000.00.00"')+'<label class="op-sample"><input data-requires-sample type="checkbox" '+((packing.requiresSample??true)?'checked':'')+' onchange="updatePreview()"> Amostra</label>'+input('plates','Cilindros USD',plates||'','number','min="0" step="any"')+input('sample','Amostra USD',sample||'','number','min="0" step="any"')+'<span class="prod-packing-summary"></span></div>';
  row.dataset.packingProductKey=orderSuggestionKey(desc);clientBox.querySelector('.op-client-products').appendChild(row);updatePreview();
 }
@@ -2913,16 +2914,17 @@ function readProdRows(){
 }
 const PRODUCT_PACKING_FIELDS=['cartonLength','cartonWidth','cartonHeight','unitsPerCarton','grossWeightPerCarton','netWeightPerCarton'];
 function productPackingFor(name){
-  const key=orderSuggestionKey(name);if(!key)return null;
-  if(Object.prototype.hasOwnProperty.call(productPacking,key))return productPacking[key];
-  // Existing orders also serve as a catalog, without rewriting them.
-  for(const o of orders){
-    const rows=linkPay(o)?.unitPrices||o.items||[];
-    const row=rows.find(r=>orderSuggestionKey(r.desc)===key&&(r.ncm||PRODUCT_PACKING_FIELDS.some(k=>Number(r[k])>0)));
-    if(row)return row;
-  }
-  for(const p of payments){const row=(p.unitPrices||[]).find(r=>orderSuggestionKey(r.desc)===key&&(r.ncm||PRODUCT_PACKING_FIELDS.some(k=>Number(r[k])>0)));if(row)return row;}
-  return null;
+ const key=orderSuggestionKey(name);if(!key)return null;
+ const fields=[...PRODUCT_PACKING_FIELDS,'ncm','supplier','priceBasis'];
+ const result={},profile=Object.prototype.hasOwnProperty.call(productPacking,key)?productPacking[key]:null;
+ if(profile)for(const field of fields)if(Object.prototype.hasOwnProperty.call(profile,field))result[field]=profile[field];
+ const records=[...orders].sort((a,b)=>(Number(b.num)||0)-(Number(a.num)||0)).flatMap(o=>linkPay(o)?.unitPrices||o.items||[]).concat([...payments].reverse().flatMap(p=>p.unitPrices||[]));
+ for(const row of records){
+  if(orderSuggestionKey(row.desc)!==key)continue;
+  for(const field of fields)if(!Object.prototype.hasOwnProperty.call(result,field)&&row[field]!==undefined&&row[field]!==null&&row[field]!=='')result[field]=row[field];
+  if(fields.every(field=>Object.prototype.hasOwnProperty.call(result,field)))break;
+ }
+ return Object.keys(result).length?result:null;
 }
 function fillProductPacking(input){
   const row=input.closest('.prodrow'),key=orderSuggestionKey(input.value);
@@ -2938,7 +2940,8 @@ function fillProductPacking(input){
 function rememberProductPacking(rows){
   rows.forEach(row=>{
     const key=orderSuggestionKey(row.desc);if(!key)return;
-    productPacking[key]={...productPacking[key],priceBasis:row.priceBasis||'unit',ncm:normalizeNcm(row.ncm),...Object.fromEntries(PRODUCT_PACKING_FIELDS.map(field=>[field,Number(row[field])>0?Number(row[field]):null])),supplier:row.supplier||''};
+    const prior=productPackingFor(row.desc)||{},values=Object.fromEntries(PRODUCT_PACKING_FIELDS.filter(field=>Number(row[field])>0).map(field=>[field,Number(row[field])]));
+    productPacking[key]={...prior,...productPacking[key],...values,priceBasis:row.priceBasis||prior.priceBasis||'unit',ncm:normalizeNcm(row.ncm)||prior.ncm||'',supplier:row.supplier||prior.supplier||''};
   });
 }
 function internalProductNames(o){
@@ -3647,7 +3650,7 @@ function renderStatusLists(){
   const fyYearInput=document.getElementById('fy-counter-year');if(fyYearInput&&!fyYearInput.value)fyYearInput.value=fyYear();loadFyNumberState();
   ['cli','forn','prod','cont'].forEach(tipo=>{
     const arr=tipo==='cli'?CLIENTES:tipo==='forn'?FORNECEDORES:tipo==='prod'?PRODUTOS:CONTEINERES;
-    document.getElementById('st-'+tipo+'-list').innerHTML=arr.map((v,i)=>`<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem"><span style="flex:1;font-size:.75rem;padding:.15rem .3rem">${esc(v)}</span>${['cli','forn','prod'].includes(tipo)?`<button type="button" onclick="openMasterDocumentProfile('${tipo}',${i})" class="master-doc-btn">${tipo==='prod'?'NCM':'Ficha'}</button>`:''}<button onclick="renameMestre('${tipo}',${i})" aria-label="Renomear" style="background:none;border:1px solid var(--bdr2);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--ink3)">✏</button><button onclick="deleteMestre('${tipo}',${i})" aria-label="Remover" style="background:none;border:1px solid var(--ltred);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--red)">✕</button></div>`).join('');
+    document.getElementById('st-'+tipo+'-list').innerHTML=arr.map((v,i)=>`<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem"><span style="flex:1;font-size:.75rem;padding:.15rem .3rem">${esc(v)}</span>${['cli','forn','prod'].includes(tipo)?`<button type="button" onclick="openMasterDocumentProfile('${tipo}',${i})" class="master-doc-btn">Ficha</button>`:''}<button onclick="renameMestre('${tipo}',${i})" aria-label="Renomear" style="background:none;border:1px solid var(--bdr2);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--ink3)">✏</button><button onclick="deleteMestre('${tipo}',${i})" aria-label="Remover" style="background:none;border:1px solid var(--ltred);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--red)">✕</button></div>`).join('');
   });
   // Render milestone gaps editor
   document.getElementById('ms-gaps-list').innerHTML=MS_GAP_LABELS.map((lbl,i)=>{
@@ -3772,6 +3775,8 @@ function openMasterDocumentProfile(kind,indexOrName){
  document.getElementById('master-docs-alias').value=name;
  document.getElementById('master-client-doc-fields').hidden=kind==='prod';document.getElementById('master-product-doc-fields').hidden=kind!=='prod';
  document.getElementById('master-docs-name').value=profile.documentName||name;document.getElementById('master-docs-address').value=profile.documentAddress||'';document.getElementById('master-docs-ncm').value=profile.ncm||'';
+ for(const field of PRODUCT_PACKING_FIELDS)document.getElementById('master-packing-'+field).value=profile[field]??'';
+ document.getElementById('master-packing-priceBasis').value=profile.priceBasis||'unit';
  document.getElementById('master-supplier-fields').hidden=kind!=='forn';
  for(const field of ['country','contact','email','phone','notes'])document.getElementById('master-supplier-'+field).value=profile[field]||'';
  document.querySelector('#master-client-doc-fields .master-doc-hint').textContent=kind==='forn'?'Preenche MANUFACTURER nos documentos novos ou ao usar dados do pedido.':'Preenche BUYER na PI, CI e PL. Use Enter para separar as linhas.';
@@ -3791,7 +3796,15 @@ async function saveMasterDocumentProfile(){
  }else{
   const ncm=normalizeNcm(document.getElementById('master-docs-ncm').value);
   if(!validNcm(ncm)){toast('NCM: informe 8 dígitos, por exemplo 4202.92.00.','err');return;}
-  profiles[key]={...productPackingFor(name),ncm};
+  const packing={};
+  for(const field of PRODUCT_PACKING_FIELDS){
+   const input=document.getElementById('master-packing-'+field),raw=input.value.trim(),value=raw===''?null:Number(raw);
+   if(input.validity.badInput||(value!==null&&(!Number.isFinite(value)||value<=0||(field==='unitsPerCarton'&&!Number.isInteger(value))))){toast('Embalagem: use valores positivos e quantidade inteira por caixa.','err');input.focus();return;}
+   packing[field]=value;
+  }
+  const priceBasis=document.getElementById('master-packing-priceBasis').value;
+  if(priceBasis==='carton'&&!packing.unitsPerCarton){toast('Informe a quantidade por caixa para preço por caixa.','err');return;}
+  profiles[key]={...productPackingFor(name),...packing,ncm,priceBasis};
  }
  const added=!list.some(v=>orderSuggestionKey(v)===key);if(added)list.push(name);
  try{
