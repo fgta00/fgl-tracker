@@ -6,6 +6,9 @@
 *{box-sizing:border-box}body{margin:0;background:#e4e7ea;font-family:Inter,'IBM Plex Sans',Arial,sans-serif;color:var(--ink);font-size:9.2pt;line-height:1.45}
 .pg{width:210mm;height:297mm;margin:16px auto;background:#fff;box-shadow:0 6px 30px #0002;padding:13mm 16mm 0;display:flex;flex-direction:column;position:relative;break-after:page}
 .pg:last-child{break-after:auto}
+body.prod-br .pg:not(.cover){height:auto;min-height:297mm;padding-bottom:7mm}
+body.prod-br .op tr{break-inside:avoid}
+body.prod-br .op thead{display:table-header-group}
 .pg.cover{padding:14mm 16mm 0}
 .cv-top{display:grid;grid-template-columns:66mm 1fr;gap:9mm}.cv-top .hero{height:84mm;border-radius:3mm;overflow:hidden}.cv-top .hero img,.cv-mid .side img{width:100%;height:100%;object-fit:cover;display:block}
 .cv-top .txt{display:flex;flex-direction:column}.cv-top .txt img{height:15mm;align-self:flex-start}.cv-top h1{font-size:21pt;font-weight:800;letter-spacing:-.4px;line-height:1.15;margin:7mm 0 4mm;color:var(--ink)}
@@ -85,23 +88,30 @@ const sec=(n,t,body)=>`<div class="sec"><div class="st"><span class="n">${n}</sp
 const spec=()=>`<div class="spec">${Q.specs.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</div>`;
 const nm=i=>(i.size&&NOMES[i.size])||i.descricao||'';const un=i=>N(i.precoComCBS);const embOf=o=>String(o.embarque||'').replace(/(\d)x/g,'$1 × ');
 const artesTxt=i=>`${num(i.artes)} arte${N(i.artes)>1?'s':''}`;
-const opcoes=()=>{const rows=Q.opcoes.map((o,k)=>{const L=String.fromCharCode(65+k);
+const opcoes=()=>{if(Q.origem==='prod-br')return opcoesProdBR();const rows=Q.opcoes.map((o,k)=>{const L=String.fromCharCode(65+k);
     const tot=o.itens.reduce((s,i)=>s+N(i.qty)*un(i),0),qtd=o.itens.reduce((s,i)=>s+N(i.qty),0);
     if(o.itens.length===1){const i=o.itens[0];return `<tr><td class="o"><span>${L}</span></td><td><b>${esc(nm(i))}</b><small>${artesTxt(i)} · ${esc(embOf(o))}</small></td><td>${num(i.qty)}</td><td>${brl(un(i))}</td><td class="t">${brl(tot)}</td></tr>`;}
     return `<tr class="parent"><td class="o"><span>${L}</span></td><td><b>Mix no mesmo embarque</b><small>${o.itens.map(i=>esc(nm(i).split(' — ')[0].split(' · ')[0])).join(' + ')} · ${esc(embOf(o))}</small></td><td>${num(qtd)}</td><td></td><td class="t">${brl(tot)}</td></tr>`+
       o.itens.map(i=>`<tr class="ch"><td></td><td>${esc(nm(i))} · ${artesTxt(i)}</td><td>${num(i.qty)}</td><td>${brl(un(i))}</td><td class="t">${brl(N(i.qty)*un(i))}</td></tr>`).join('');}).join('');
   return `<table class="op"><thead><tr><th>Opção</th><th>Produto</th><th>Quantidade</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>`;};
+// Prod BR uses saved sale prices verbatim; pricing-2027 taxes/specifications do not apply.
+function opcoesProdBR(){
+ const items=Q.opcoes.flatMap(o=>o.itens),subtotal=items.reduce((sum,i)=>sum+i.qty*un(i),0);
+ const rows=items.map(i=>`<tr><td><b>${esc(i.descricao)}</b></td><td>${num(i.qty)}</td><td>${brl(un(i))}</td><td class="t">${brl(i.qty*un(i))}</td></tr>`).join('');
+ const freight=Q.freteCobrado>0?`<tr><td colspan="3">Frete cobrado separadamente</td><td class="t">${brl(Q.freteCobrado)}</td></tr>`:'';
+ return `<table class="op"><thead><tr><th>Produto</th><th>Quantidade</th><th>Unitário</th><th>Total</th></tr></thead><tbody>${rows}${freight}<tr class="parent"><td colspan="3"><b>Total da proposta</b></td><td class="t">${brl(subtotal+Q.freteCobrado)}</td></tr></tbody></table>`;
+}
 const TAX='Valores por unidade com ICMS e CBS/IBS incluídos (CBS/IBS destacados na nota fiscal; empresas do regime regular aproveitam o crédito). Cilindros de impressão e amostra incluídos.';
 // destaque seguro: escapa tudo e só depois coloca <b> em percentuais e datas
 const fmtV=v=>esc(v).replace(/(\d+(?:[.,]\d+)?%|\d{2}\/\d{2}\/\d{4})/g,'<b>$1</b>');
 const cond=()=>`<table class="cd">${Q.cond.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${fmtV(v)}</td></tr>`).join('')}</table>`;
 const V=VENDEDOR;
 const contact=()=>`<div class="contact"><b>${esc(V.nome)}</b><br>${esc(V.cargo)} · Ânima Verde<br>${esc(V.whats)} · ${esc(V.email)}<br><a>${esc(V.site)}</a></div>`;
-const foot=(p,n)=>`<div class="ft"><span>Ânima Verde · Proposta ${esc(Q.codigo)}</span><span>Página ${p} de ${n}</span></div>`;
+const foot=(p,n)=>`<div class="ft"><span>Ânima Verde · Proposta ${esc(Q.codigo)}</span><span>${Q.origem==='prod-br'?'':`Página ${p} de ${n}`}</span></div>`;
 
 function v1(p=1,n=1){return `<div class="pg">${header()}${client()}
   ${sec(1,'Produto',`<p class="lead">${esc(Q.lead)}</p>`+spec())}
-  ${sec(2,'Opções de investimento',opcoes()+`<div class="note">${TAX}</div>`)}
+  ${sec(2,'Opções de investimento',opcoes()+`<div class="note">${Q.origem==='prod-br'?'Preços de venda conforme a cotação de Prod BR. Confira as condições comerciais antes do envio.':TAX}</div>`)}
   ${sec(3,'Condições comerciais',cond())}
   <div class="about"><p><b>Ânima Verde</b> — ecobags sob medida para o varejo desde 2005. Mais de 30 milhões de sacolas entregues para redes como Zona Sul, Walmart, Bretas e Leroy Merlin.</p>${contact()}</div>
   ${foot(p,n)}</div>`;}
@@ -126,12 +136,13 @@ function comCapa(){return capa()+v1(2,2);}
 const str=(v,max=300)=>String(v??'').slice(0,max);
 function parse(c){
   if(!c||typeof c!=='object'||!Array.isArray(c.opcoes)||!c.opcoes.length||c.opcoes.length>6)return null;
-  const opcoes=c.opcoes.map(o=>({embarque:str(o&&o.embarque,80),itens:(o&&Array.isArray(o.itens)?o.itens:[]).slice(0,6).map(i=>({
-    size:['L','M','S','T'].includes(i&&i.size)?i.size:'',descricao:str(i&&i.descricao,120),qty:Math.max(0,Math.round(N(i&&i.qty))),
+  const prodBR=c.origem==='prod-br';
+  const opcoes=c.opcoes.map(o=>({embarque:str(o&&o.embarque,80),itens:(o&&Array.isArray(o.itens)?o.itens:[]).slice(0,prodBR?100:6).map(i=>({
+    size:['L','M','S','T'].includes(i&&i.size)?i.size:'',descricao:str(i&&i.descricao,prodBR?1000:120),qty:Math.max(0,prodBR?N(i&&i.qty):Math.round(N(i&&i.qty))),
     artes:Math.min(4,Math.max(1,Math.round(N(i&&i.artes)||1))),precoComCBS:N(i&&i.precoComCBS)}))})).filter(o=>o.itens.length);
   if(!opcoes.length)return null;
   const em=new Date(c.emissao),va=new Date(c.validade);
-  return {codigo:str(c.codigo,40),emissao:isNaN(em)?new Date():em,validade:isNaN(va)?new Date(Date.now()+15*864e5):va,
+  return {origem:prodBR?'prod-br':'pricing',freteCobrado:prodBR?Math.max(0,N(c.freteCobrado)):0,codigo:str(c.codigo,40),emissao:isNaN(em)?new Date():em,validade:isNaN(va)?new Date(Date.now()+15*864e5):va,
     cliente:str(c.cliente,120),contato:str(c.contato,160),local:str(c.local,80),projeto:str(c.projeto,200),
     lead:str(c.lead||'Sacola reutilizável em ráfia, sob medida para a sua marca.',400),
     specs:(Array.isArray(c.specs)?c.specs:[]).slice(0,6).map(x=>[str(x&&x[0],40),str(x&&x[1],200)]),
@@ -155,8 +166,8 @@ function changeFmt(){const root=document.getElementById('root'),sel=document.get
   if(f==='capa'&&!cover){let n=coverCache;if(!n){const t=document.createElement('div');t.innerHTML=capa();n=t.firstElementChild;}root.insertBefore(n,root.firstChild);}
   else if(f!=='capa'&&cover){coverCache=cover;cover.remove();}
   sel.dataset.last=f;setEditable(document.body.classList.contains('editing'));}
-function render(){const root=document.getElementById('root');document.getElementById('sel-fmt').dataset.last=document.getElementById('sel-fmt').value;
-  if(!Q){root.innerHTML='<div class="pg" style="display:grid;place-items:center;color:#5A6573;font-size:12pt">Abra esta proposta pelo Tracker: Preços 2027 → Cotação → Gerar PDF.</div>';return;}
+function render(){document.body.classList.toggle('prod-br',Q?.origem==='prod-br');const root=document.getElementById('root');document.getElementById('sel-fmt').dataset.last=document.getElementById('sel-fmt').value;
+  if(!Q){root.innerHTML='<div class="pg" style="display:grid;place-items:center;color:#5A6573;font-size:12pt">Abra esta proposta pelo Tracker: Preços 2027 → Cotação ou Prod BR → Cotações → Gerar PDF.</div>';return;}
   const f=document.getElementById('sel-fmt').value;root.innerHTML=f==='capa'?comCapa():v1();document.title=`${Q.codigo} · ${Q.cliente}`;}
 window.addEventListener('message',ev=>{if(ev.origin!==location.origin||ev.source!==window.opener)return;const m=ev.data;if(!m||m.type!=='fgl-proposta')return;
   const q=parse(m.cotacao);if(!q)return;Q=q;if(m.formato==='capa'||m.formato==='1p')document.getElementById('sel-fmt').value=m.formato;render();});
@@ -164,3 +175,4 @@ document.getElementById('sel-fmt').value=new URLSearchParams(location.search).ge
 render();
 if(window.opener)window.opener.postMessage({type:'fgl-proposta-ready'},location.origin);
 </script></body></html>
+
