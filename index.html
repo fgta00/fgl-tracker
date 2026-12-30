@@ -531,6 +531,11 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
 #ovl-master-docs .ff{margin:0 0 14px}#ovl-master-docs input,#ovl-master-docs textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--bdr2);border-radius:5px;color:var(--ink);background:var(--card);box-sizing:border-box}#ovl-master-docs textarea{resize:vertical;min-height:90px}#ovl-master-docs input[readonly]{background:var(--ltgry);color:var(--ink3)}.master-doc-hint{font-size:11px;color:var(--ink3);line-height:1.5}.master-doc-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 #ovl-order .order-pack-row{grid-template-columns:200px 85px 95px 110px 75px 95px 95px minmax(70px,1fr)}
 @media(min-width:800px) and (max-width:1170px){#ovl-order .order-pack-row{grid-template-columns:165px 70px 80px 90px 70px 80px 80px minmax(70px,1fr)}}
+
+#ovl-order .order-product-main{grid-template-columns:minmax(130px,1.7fr) 70px minmax(110px,1.2fr) 85px 85px 80px 85px 105px 105px 20px;gap:8px}
+#ovl-order .order-product-main select{width:100%;height:32px;padding:4px;border:1px solid var(--bdr2);border-radius:5px;font:inherit;background:var(--card,#fff);color:var(--ink)}
+#ovl-order .order-pack-row{grid-template-columns:165px 75px 90px 90px 105px 70px 95px 95px minmax(90px,1fr);gap:8px}
+@media(min-width:800px) and (max-width:1170px){#ovl-order .order-product-main{grid-template-columns:minmax(100px,1.5fr) 55px 85px 65px 65px 70px 65px 80px 80px 20px;gap:6px}#ovl-order .order-pack-row{grid-template-columns:145px 60px 75px 75px 90px 65px 80px 80px minmax(75px,1fr);gap:6px}}
 </style></head>
 <body>
 <!-- LOGIN SCREEN -->
@@ -865,6 +870,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
     <div class="ff"><label>Endereço e dados adicionais</label><textarea id="master-docs-address" rows="4" placeholder="Rua, número, complemento&#10;Cidade, estado, CEP e país&#10;CNPJ / documento (se necessário)"></textarea></div>
     <p class="master-doc-hint">Preenche BUYER na PI, CI e PL. Use Enter para separar as linhas.</p>
    </div>
+<div id="master-supplier-fields" hidden><div class="ff"><label>País</label><input id="master-supplier-country"></div><div class="ff"><label>Contato</label><input id="master-supplier-contact"></div><div class="ff"><label>E-mail</label><input id="master-supplier-email"></div><div class="ff"><label>Telefone</label><input id="master-supplier-phone"></div><div class="ff"><label>Observações internas</label><textarea id="master-supplier-notes" rows="3"></textarea></div></div>
    <div id="master-product-doc-fields"><div class="ff"><label>NCM do produto</label><input id="master-docs-ncm" inputmode="numeric" maxlength="14" placeholder="0000.00.00"></div><p class="master-doc-hint">Será sugerido ao selecionar este produto em uma operação e preencherá os documentos.</p></div>
    <div class="master-doc-actions"><button class="bsm" type="button" onclick="closeOvl('master-docs')">Cancelar</button><button class="bsm" type="button" onclick="saveMasterDocumentProfile()">Salvar cadastro</button></div>
   </div>
@@ -1293,7 +1299,7 @@ initAuth();
 /* ══════════════════════════════════════
    STATE (loaded after auth)
 ══════════════════════════════════════ */
-let orders=[],payments=[],ledger=[],receipts=[],productPacking={},clientProfiles={};
+let orders=[],payments=[],ledger=[],receipts=[],productPacking={},clientProfiles={},supplierProfiles={};
 // Ícones de linha (outline) reutilizados nos botões de Editar/Financeiro/Gerar Docs —
 // usam currentColor, então herdam a cor do botão (inclusive no hover) sem CSS extra.
 function icoEdit(s=17){return`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;}
@@ -1750,6 +1756,7 @@ async function doSignup(){
 function applyLoadedData(data){
   productPacking=data.productPacking&&typeof data.productPacking==='object'?data.productPacking:{};
   clientProfiles=data.clientProfiles&&typeof data.clientProfiles==='object'?data.clientProfiles:{};
+  supplierProfiles=data.supplierProfiles&&typeof data.supplierProfiles==='object'?data.supplierProfiles:{};
   orders=data.orders||[];payments=data.payments||[];ledger=data.ledger||[];receipts=data.receipts||[];
   if(data.slst)SLST=data.slst;if(data.clientes)CLIENTES=data.clientes;
   if(data.fornecedores)FORNECEDORES=data.fornecedores;if(data.produtos)PRODUTOS=data.produtos;
@@ -1900,7 +1907,7 @@ function syncLinked(){
 let _syncTimer=null;
 async function saveAll(isCurrent){
   if(!_cryptoKey)return;
-  const data={orders,payments,ledger,receipts,slst:SLST,clientes:CLIENTES,fornecedores:FORNECEDORES,produtos:PRODUTOS,conteineres:CONTEINERES,msGaps:MS_GAPS,docEvents:DOC_EVENTS,snoozed:SNOOZED,companyProfile,productPacking,clientProfiles};
+  const data={orders,payments,ledger,receipts,slst:SLST,clientes:CLIENTES,fornecedores:FORNECEDORES,produtos:PRODUTOS,conteineres:CONTEINERES,msGaps:MS_GAPS,docEvents:DOC_EVENTS,snoozed:SNOOZED,companyProfile,productPacking,clientProfiles,supplierProfiles};
   const payload=await encryptJSON(_cryptoKey,data);
   const encrypted=JSON.stringify(payload);
   if(typeof isCurrent==='function'&&!isCurrent())return false;
@@ -2789,6 +2796,7 @@ function editOrderPrices(pi,e){
 }
 function addPriceRow(desc='',ref='',qty=0,pForn=0,pCli=0,plates=0,sample=0,packing={}){
   const cont=document.getElementById('pr-rows');
+  const factor=itemPriceFactor(packing);qty/=factor;pForn=Number((pForn*factor).toFixed(10));pCli=Number((pCli*factor).toFixed(10));
   const row=document.createElement('div');row._itemMeta={...packing};
   row.style.cssText='display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr .8fr .8fr auto;gap:.3rem;margin-bottom:.28rem;align-items:center';
   row.innerHTML=`<input type="text" placeholder="Ecobag Raffia" value="${esc(desc)}" oninput="updatePricePreview()" style="border:1.5px solid var(--bdr2);border-radius:5px;padding:.28rem .42rem;font-family:'IBM Plex Sans';font-size:.77rem;outline:none;width:100%">
@@ -2799,12 +2807,13 @@ function addPriceRow(desc='',ref='',qty=0,pForn=0,pCli=0,plates=0,sample=0,packi
     <input type="number" placeholder="0" value="${plates||''}" step="0.01" oninput="updatePricePreview()" style="border:1.5px solid #FCD34D;border-radius:5px;padding:.28rem .42rem;font-family:'IBM Plex Mono';font-size:.72rem;outline:none;width:100%">
     <input type="number" placeholder="0" value="${sample||''}" step="0.01" oninput="updatePricePreview()" style="border:1.5px solid #FCD34D;border-radius:5px;padding:.28rem .42rem;font-family:'IBM Plex Mono';font-size:.72rem;outline:none;width:100%">
     <button onclick="this.parentElement.remove();updatePricePreview()" aria-label="Remover produto" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:.95rem;padding:0 .2rem">✕</button>`;
+  if(packing.priceBasis==='carton'){row.title='Quantidades e preços por caixa';row.querySelectorAll('input')[2].setAttribute('aria-label','Caixas');row.querySelectorAll('input')[0].insertAdjacentHTML('beforebegin','<span style="grid-column:1/-1;font-size:11px;color:var(--ink3)">Preço por caixa · '+Number(packing.unitsPerCarton)+' un./caixa</span>');}
   cont.appendChild(row);
 }
 function readPriceRows(){
   return[...document.querySelectorAll('#pr-rows>div')].map(row=>{
     const ins=row.querySelectorAll('input');
-    return{...row._itemMeta,desc:ins[0].value.trim(),ref:ins[1].value.trim(),qty:parseInt(ins[2].value)||0,priceForn:parseFloat(ins[3].value)||0,priceCli:parseFloat(ins[4].value)||0,plates:parseFloat(ins[5].value)||0,sample:parseFloat(ins[6].value)||0};
+    return itemFromDisplay({...row._itemMeta,desc:ins[0].value.trim(),ref:ins[1].value.trim(),qty:parseInt(ins[2].value)||0,priceForn:parseFloat(ins[3].value)||0,priceCli:parseFloat(ins[4].value)||0,plates:parseFloat(ins[5].value)||0,sample:parseFloat(ins[6].value)||0});
   }).filter(r=>r.qty>0||r.desc);
 }
 function updatePricePreview(){
@@ -2874,22 +2883,35 @@ function orderSupplierLabel(order){return orderSupplierNames(order).join(' / ')|
 /* ══════════════════════════════════════
    ORDER MODAL
 ══════════════════════════════════════ */
+
+function itemPriceFactor(item){return item.priceBasis==='carton'&&Number(item.unitsPerCarton)>0?Number(item.unitsPerCarton):1;}
+function itemDisplayValue(item,key){const factor=itemPriceFactor(item);return key==='qty'?(Number(item.qty)||0)/factor:['priceForn','priceCli'].includes(key)?Number(((Number(item[key])||0)*factor).toFixed(10)):item[key];}
+function itemFromDisplay(item){const factor=itemPriceFactor(item);return{...item,qty:Math.round((Number(item.qty)||0)*factor*1e8)/1e8,priceForn:(Number(item.priceForn)||0)/factor,priceCli:(Number(item.priceCli)||0)/factor};}
+function updateProductBasis(row){
+ const carton=row.querySelector('[data-price-basis]').value==='carton';
+ for(const [key,label] of [['qty',carton?'Caixas':'Quantidade (un.)'],['priceForn',carton?'Compra USD/caixa':'Compra USD/un.'],['priceCli',carton?'Venda USD/caixa':'Venda USD/un.']])row.querySelector('[data-item-field="'+key+'"]').previousElementSibling.textContent=label;
+ updatePreview();
+}
+function openSupplierProfileFromOrder(button){openMasterDocumentProfile('forn',button.closest('.prodrow').querySelector('[data-item-supplier]').value);}
+function supplierDocumentText(name){const p=supplierProfiles[orderSuggestionKey(name)];return p?[p.documentName||name,p.documentAddress,p.country,p.contact?'Contact: '+p.contact:'',p.phone?'Tel: '+p.phone:'',p.email].filter(Boolean).join('\n'):name||'';}
+
 let _editNum=null,_orderFormVersion=0,_orderSaving=false;
 function addProdRow(desc='',ref='',qty=0,pForn=0,pCli=0,plates=0,sample=0,packing={},clientBox){
  clientBox=clientBox||document.querySelector('#mo-prod-rows .op-client:last-child');if(!clientBox)return;
  const row=document.createElement('div');row.className='prodrow';row._itemMeta={...packing};
+ const factor=itemPriceFactor(packing);qty=qty/factor;pForn=Number((pForn*factor).toFixed(10));pCli=Number((pCli*factor).toFixed(10));
  const input=(key,label,value,type='text',extra='')=>'<label><span class="plbl">'+label+'</span><input data-item-field="'+key+'" type="'+type+'" value="'+esc(String(value??''))+'" '+extra+' oninput="'+(key==='desc'?'fillProductPacking(this);':'')+'updatePreview()"></label>';
- row.innerHTML='<div class="order-product-main">'+input('desc','Produto',desc,'text','list="dl-prod" placeholder="Selecionar ou digitar"')+input('ref','Ref. produto',ref)+ '<label><span class="plbl">Fornecedor</span><input data-item-supplier list="mo-sup-list" value="'+esc(packing.supplier||'')+'" placeholder="Selecionar ou digitar"></label>'+input('supplierReference','Ref. fornecedor',packing.supplierReference||'')+input('supplierOrderNumber','PO Fornecedor',packing.supplierOrderNumber||'')+input('qty','Quantidade',qty||'','number','min="1" step="1"')+input('priceForn','Compra USD',pForn||'','number','min="0" step="any"')+input('priceCli','Venda USD',pCli||'','number','min="0" step="any"')+'<button class="rm" type="button" onclick="this.closest(&quot;.prodrow&quot;).remove();updatePreview()" aria-label="Remover produto">×</button></div>'+
- '<div class="order-pack-row"><div class="order-carton-size"><span class="plbl">Caixa C × L × A (cm)</span><div>'+['cartonLength','cartonWidth','cartonHeight'].map((key,i)=>'<input type="number" data-packing="'+key+'" aria-label="'+key+'" placeholder="'+['C','L','A'][i]+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()">').join('<span>×</span>')+'</div></div>'+[['unitsPerCarton','Un./caixa'],['grossWeightPerCarton','GW/caixa (kg)']].map(([key,label])=>'<label><span class="plbl">'+label+'</span><input type="number" data-packing="'+key+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()"></label>').join('')+input('ncm','NCM',packing.ncm??productPackingFor(desc)?.ncm??'','text','inputmode="numeric" maxlength="14" placeholder="0000.00.00"')+'<label class="op-sample"><input data-requires-sample type="checkbox" '+((packing.requiresSample??true)?'checked':'')+' onchange="updatePreview()"> Amostra</label>'+input('plates','Cilindros USD',plates||'','number','min="0" step="any"')+input('sample','Amostra USD',sample||'','number','min="0" step="any"')+'<span class="prod-packing-summary"></span></div>';
+ row.innerHTML='<div class="order-product-main">'+input('desc','Produto',desc,'text','list="dl-prod" placeholder="Selecionar ou digitar"')+input('ref','Ref. produto',ref)+ '<label><span class="plbl">Fornecedor <button type="button" class="master-inline-btn" title="Ficha do fornecedor" onclick="openSupplierProfileFromOrder(this)">✎</button></span><input data-item-supplier list="mo-sup-list" value="'+esc(packing.supplier||'')+'" placeholder="Selecionar ou digitar"></label>'+input('supplierReference','Ref. fornecedor',packing.supplierReference||'')+input('supplierOrderNumber','PO Fornecedor',packing.supplierOrderNumber||'')+'<label><span class="plbl">Preço por</span><select data-price-basis onchange="updateProductBasis(this.closest(&quot;.prodrow&quot;))"><option value="unit">Unidade</option><option value="carton" '+(packing.priceBasis==='carton'?'selected':'')+'>Caixa</option></select></label>'+input('qty',packing.priceBasis==='carton'?'Caixas':'Quantidade (un.)',qty||'','number','min="1" step="1"')+input('priceForn',packing.priceBasis==='carton'?'Compra USD/caixa':'Compra USD/un.',pForn||'','number','min="0" step="any"')+input('priceCli',packing.priceBasis==='carton'?'Venda USD/caixa':'Venda USD/un.',pCli||'','number','min="0" step="any"')+'<button class="rm" type="button" onclick="this.closest(&quot;.prodrow&quot;).remove();updatePreview()" aria-label="Remover produto">×</button></div>'+
+ '<div class="order-pack-row"><div class="order-carton-size"><span class="plbl">Caixa C × L × A (cm)</span><div>'+['cartonLength','cartonWidth','cartonHeight'].map((key,i)=>'<input type="number" data-packing="'+key+'" aria-label="'+key+'" placeholder="'+['C','L','A'][i]+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()">').join('<span>×</span>')+'</div></div>'+[['unitsPerCarton','Un./caixa'],['grossWeightPerCarton','GW/caixa (kg)'],['netWeightPerCarton','NW/caixa (kg)']].map(([key,label])=>'<label><span class="plbl">'+label+'</span><input type="number" data-packing="'+key+'" min="0.01" step="any" value="'+esc(String(packing[key]??''))+'" oninput="updatePreview()"></label>').join('')+input('ncm','NCM',packing.ncm??productPackingFor(desc)?.ncm??'','text','inputmode="numeric" maxlength="14" placeholder="0000.00.00"')+'<label class="op-sample"><input data-requires-sample type="checkbox" '+((packing.requiresSample??true)?'checked':'')+' onchange="updatePreview()"> Amostra</label>'+input('plates','Cilindros USD',plates||'','number','min="0" step="any"')+input('sample','Amostra USD',sample||'','number','min="0" step="any"')+'<span class="prod-packing-summary"></span></div>';
  row.dataset.packingProductKey=orderSuggestionKey(desc);clientBox.querySelector('.op-client-products').appendChild(row);updatePreview();
 }
 function readProdRows(){
  return [...document.querySelectorAll('#mo-prod-rows .prodrow')].map(row=>{
  const value=k=>row.querySelector('[data-item-field="'+k+'"]').value;
- return{...row._itemMeta,clientGroupId:row.closest('.op-client').dataset.groupId,desc:value('desc').trim(),ref:value('ref').trim(),ncm:normalizeNcm(value('ncm')),supplierReference:value('supplierReference').trim(),supplierOrderNumber:value('supplierOrderNumber').trim(),qty:Number(value('qty'))||0,priceForn:Number(value('priceForn'))||0,priceCli:Number(value('priceCli'))||0,plates:Number(value('plates'))||0,sample:Number(value('sample'))||0,requiresSample:row.querySelector('[data-requires-sample]').checked,supplier:row.querySelector('[data-item-supplier]').value.trim(),...readOrderPacking(row)};
+ return itemFromDisplay({...row._itemMeta,priceBasis:row.querySelector('[data-price-basis]').value,clientGroupId:row.closest('.op-client').dataset.groupId,desc:value('desc').trim(),ref:value('ref').trim(),ncm:normalizeNcm(value('ncm')),supplierReference:value('supplierReference').trim(),supplierOrderNumber:value('supplierOrderNumber').trim(),qty:Number(value('qty'))||0,priceForn:Number(value('priceForn'))||0,priceCli:Number(value('priceCli'))||0,plates:Number(value('plates'))||0,sample:Number(value('sample'))||0,requiresSample:row.querySelector('[data-requires-sample]').checked,supplier:row.querySelector('[data-item-supplier]').value.trim(),...readOrderPacking(row)});
  }).filter(r=>r.qty>0||r.desc||r.ref||r.supplier);
 }
-const PRODUCT_PACKING_FIELDS=['cartonLength','cartonWidth','cartonHeight','unitsPerCarton','grossWeightPerCarton'];
+const PRODUCT_PACKING_FIELDS=['cartonLength','cartonWidth','cartonHeight','unitsPerCarton','grossWeightPerCarton','netWeightPerCarton'];
 function productPackingFor(name){
   const key=orderSuggestionKey(name);if(!key)return null;
   if(Object.prototype.hasOwnProperty.call(productPacking,key))return productPacking[key];
@@ -2909,12 +2931,14 @@ function fillProductPacking(input){
   if(preset||row.dataset.packingProductKey)for(const field of PRODUCT_PACKING_FIELDS){const el=row.querySelector('[data-packing="'+field+'"]');if(el)el.value=preset?.[field]??'';}
   const ncmInput=row.querySelector('[data-item-field="ncm"]');if(ncmInput)ncmInput.value=preset?.ncm||'';
   const supplierInput=row.querySelector('[data-item-supplier]');if(supplierInput)supplierInput.value=preset?.supplier||'';
+  if(preset||row.dataset.packingProductKey)row.querySelector('[data-price-basis]').value=preset?.priceBasis||'unit';
+  updateProductBasis(row);
   row.dataset.packingProductKey=key;
 }
 function rememberProductPacking(rows){
   rows.forEach(row=>{
     const key=orderSuggestionKey(row.desc);if(!key)return;
-    productPacking[key]={...productPacking[key],ncm:normalizeNcm(row.ncm),...Object.fromEntries(PRODUCT_PACKING_FIELDS.map(field=>[field,Number(row[field])>0?Number(row[field]):null])),supplier:row.supplier||''};
+    productPacking[key]={...productPacking[key],priceBasis:row.priceBasis||'unit',ncm:normalizeNcm(row.ncm),...Object.fromEntries(PRODUCT_PACKING_FIELDS.map(field=>[field,Number(row[field])>0?Number(row[field]):null])),supplier:row.supplier||''};
   });
 }
 function internalProductNames(o){
@@ -2926,7 +2950,7 @@ function internalProductHTML(o){
  return operationTableClients(o).map(c=>'<div class="op-table-products">'+c.items.map(r=>'<div class="int-product-line" title="'+esc(r.desc+' · '+(r.supplier||'')+' · '+(r.supplierReference||''))+'">'+esc(r.desc)+'</div>').join('')+'</div>').join('');
 }
 function readOrderPacking(row){
-  return Object.fromEntries(['cartonLength','cartonWidth','cartonHeight','unitsPerCarton','grossWeightPerCarton'].map(key=>{
+  return Object.fromEntries(['cartonLength','cartonWidth','cartonHeight','unitsPerCarton','grossWeightPerCarton','netWeightPerCarton'].map(key=>{
     const value=row.querySelector('[data-packing="'+key+'"]')?.value;
     return[key,value&&Number(value)>0?Number(value):null];
   }));
@@ -2939,10 +2963,14 @@ function orderPackingInfo(item){
   return{cartons,cartonDimensions:complete?dims:undefined,unitsPerCarton:units>0?units:undefined,
     lastCartonQty:cartons&&qty%units?qty%units:undefined,
     cbm:cartons&&complete?cartons*dims[0]*dims[1]*dims[2]/1e6:undefined,
+    netWeightPerCarton:Number(item.netWeightPerCarton)>0?Number(item.netWeightPerCarton):undefined,
+    netWeight:cartons&&Number(item.netWeightPerCarton)>0?cartons*Number(item.netWeightPerCarton):undefined,
     grossWeightPerCarton:Number(item.grossWeightPerCarton)>0?Number(item.grossWeightPerCarton):undefined,
     grossWeight:cartons&&Number(item.grossWeightPerCarton)>0?cartons*Number(item.grossWeightPerCarton):undefined};
 }
 function validateOrderPacking(){
+ for(const row of document.querySelectorAll('#mo-prod-rows .prodrow'))if(row.querySelector('[data-price-basis]').value==='carton'&&!(Number(row.querySelector('[data-packing=unitsPerCarton]').value)>0)){toast('Informe quantas unidades há em cada caixa.','err');return false;}
+
   for(const input of document.querySelectorAll('#mo-prod-rows [data-packing]')){
     if(!input.value&&!input.validity?.badInput)continue;
     const value=Number(input.value);
@@ -2955,8 +2983,8 @@ function validateOrderPacking(){
 function updatePreview(){
  const rows=readProdRows();
  document.querySelectorAll('#mo-prod-rows .prodrow').forEach(row=>{
- const info=orderPackingInfo({qty:Number(row.querySelector('[data-item-field=qty]').value),...readOrderPacking(row)});
- row.querySelector('.prod-packing-summary').textContent=info.cartons?fN(info.cartons)+' cxs'+(info.lastCartonQty?' · última '+info.lastCartonQty+' un.':'')+(info.cbm?' · '+info.cbm.toLocaleString('pt-BR',{maximumFractionDigits:2})+' m³':''):'';
+ const item=itemFromDisplay({priceBasis:row.querySelector('[data-price-basis]').value,qty:Number(row.querySelector('[data-item-field=qty]').value),...readOrderPacking(row)}),info=orderPackingInfo(item);
+ row.querySelector('.prod-packing-summary').textContent=info.cartons?fN(info.cartons)+' cxs · '+fN(item.qty)+' un.'+(info.lastCartonQty?' · última '+info.lastCartonQty+' un.':'')+(info.cbm?' · '+info.cbm.toLocaleString('pt-BR',{maximumFractionDigits:2})+' m³':''):'';
  });
  const qty=rows.reduce((s,r)=>s+r.qty,0),buy=rows.reduce((s,r)=>s+r.qty*r.priceForn+r.plates+r.sample,0),sale=rows.reduce((s,r)=>s+r.qty*r.priceCli,0),volume=rows.reduce((s,r)=>s+(orderPackingInfo(r).cbm||0),0),missing=rows.some(r=>!orderPackingInfo(r).cbm);
  document.getElementById('mo-preview').innerHTML=[['Quantidade',fN(qty)],['Volume',volume.toLocaleString('pt-BR',{maximumFractionDigits:2})+' m³'+(missing?' *':'')],['Compra',fUSD(buy)],['Venda',fUSD(sale)],['Margem',fUSD(sale-buy)]].map(([label,value])=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>').join('');
@@ -3024,7 +3052,7 @@ async function submitOrder(options={}){
  if(pi&&(orders.some(o=>o.num!==_editNum&&orderSuggestionKey(o.pi)===orderSuggestionKey(pi))||payments.some(p=>orderSuggestionKey(p.pi)===orderSuggestionKey(pi)&&p!==linkPay(existing)))){toast('Esta IP já existe. Abra a operação existente para adicionar clientes.','err');return false;}
  if(!groups.length||groups.some(c=>!c.client)){toast('Informe o cliente de cada grupo.','err');return false;}
  if(groups.some(c=>!rows.some(r=>r.clientGroupId===c.id))){toast('Adicione ao menos um produto para cada cliente.','err');return false;}
- for(const r of rows){if(!r.desc||!r.supplier||!Number.isInteger(r.qty)||r.qty<=0||[r.priceForn,r.priceCli,r.plates,r.sample].some(v=>!Number.isFinite(v)||v<0)){toast('Produto: informe descrição, fornecedor, quantidade inteira positiva e valores não negativos.','err');return false;}}
+ for(const r of rows){if(!r.desc||!r.supplier||!Number.isInteger(r.qty)||r.qty<=0||(r.priceBasis==='carton'&&!Number.isInteger(itemDisplayValue(r,'qty')))||[r.priceForn,r.priceCli,r.plates,r.sample].some(v=>!Number.isFinite(v)||v<0)){toast('Produto: informe descrição, fornecedor, quantidade inteira positiva e valores não negativos.','err');return false;}}
  for(const el of document.querySelectorAll('#mo-prod-rows input[type=number]'))if(el.validity.badInput||(!el.validity.valid&&el.value)){toast('Confira o valor numérico informado.','err');el.focus();return false;}
  for(const r of rows)if(r.ncm&&!validNcm(r.ncm)){toast('NCM: informe 8 dígitos, por exemplo 4202.92.00.','err');return false;}
  if(!validateOrderPacking())return false;
@@ -3090,6 +3118,7 @@ function buildOrderDocumentPayload(baseOrder,client){
     ncm:normalizeNcm(r.ncm||productPackingFor(r.desc)?.ncm||''),
     desc:r.desc||'',
     qty:r.qty||0,
+    priceBasis:r.priceBasis||'unit',commercialQty:itemDisplayValue(r,'qty'),commercialUnitPrice:itemDisplayValue(r,'priceCli'),
     unitPrice:r.priceCli||0,
     total:(r.qty||0)*(r.priceCli||0),
     ...orderPackingInfo(r)
@@ -3121,11 +3150,12 @@ function buildOrderDocumentPayload(baseOrder,client){
     destinationPort:o.destinationPort||undefined,
     loadingPortVersion:Object.prototype.hasOwnProperty.call(o,'loadingPort')?JSON.stringify(o.loadingPort||''):undefined,
     destinationPortVersion:Object.prototype.hasOwnProperty.call(o,'destinationPort')?JSON.stringify(o.destinationPort||''):undefined,
-    ncm:[...new Set(items.map(item=>item.ncm).filter(Boolean))].join(' / ')||o.ncm||undefined,
+    ncm:[...new Set(items.map(item=>item.ncm).filter(Boolean))].join(' / ')||o.ncm||'',
     ncmProfileVersion:items.some(item=>item.ncm)?JSON.stringify(items.map(item=>[item.sku,item.desc,item.ncm])):undefined,
     buyer:clientDocumentText(o.client),
     buyerProfileVersion:clientProfiles[orderSuggestionKey(o.client)]?.updatedAt||undefined,
     supplier:o.supplier||(p&&p.supplier)||'',
+    manufacturer:[...new Set((client?o.items:operationRows(baseOrder)).map(r=>r.supplier).filter(Boolean))].map(supplierDocumentText).join('\n\n'),
     piNumber:o.fyPiNumber||legacyFyNumber(o,'PI'),
     piDate:o.orderDate||'',
     // Commercial Invoice emitida ao cliente. Não confundir com p.inv,
@@ -3152,7 +3182,7 @@ function gerarDocs(num,clientId){
   if(client&&['PI','CIPL'].some(kind=>client[kind==='PI'?'fyPiNumber':'fyCiNumber']&&!client.fyNumbersRegistered?.[kind])){openOrderModal(baseOrder.num);toast('Registre a referência FY deste cliente antes de abrir os documentos.','warn');return;}
   const payload=buildOrderDocumentPayload(baseOrder,client);
   if(!payload){toast('⚠ Este pedido não tem produtos lançados','err');return;}
-  const win=window.open('export-docs.html?v=66','_blank');
+  const win=window.open('export-docs.html?v=67','_blank');
   if(!win){toast('⚠ Pop-up bloqueado — libere pop-ups para este site e tente de novo','err');return;}
   const TRACKER_ORIGIN=window.location.origin;
   const docToken=crypto.randomUUID();
@@ -3441,8 +3471,8 @@ function openFinPopup(pi){
   const fpItems=(p.unitPrices||[]);
   if(fpItems.length){
     const fpRows=fpItems.map((r,index)=>{
-      const field=(key,label,type='number')=>`<input class="fa-product-input" data-product-index="${index}" data-product-field="${key}" aria-label="${label} — produto ${index+1}" type="${type}" ${type==='number'?'min="0" step="'+(key==='qty'?'1':'any')+'"':''} value="${esc(String(r[key]??''))}" onchange="financeSaveProduct(this)">`;
-      return `<tr><td>${field('desc','Produto','text')}</td><td>${field('ref','Referência','text')}</td><td>${field('qty','Quantidade')}</td><td>${field('priceForn','Preço fornecedor USD')}</td><td>${field('priceCli','Preço cliente USD')}</td><td>${field('plates','Cilindros USD')}</td><td>${field('sample','Amostras USD')}</td><td data-product-total="${index}:forn">${fUSD((r.qty||0)*(r.priceForn||0)+(r.plates||0)+(r.sample||0))}</td><td data-product-total="${index}:cli">${fUSD((r.qty||0)*(r.priceCli||0))}</td></tr>`;
+      const field=(key,label,type='number')=>`<input class="fa-product-input" data-product-index="${index}" data-product-field="${key}" aria-label="${label} — produto ${index+1}" type="${type}" ${type==='number'?'min="0" step="'+(key==='qty'?'1':'any')+'"':''} value="${esc(String(itemDisplayValue(r,key)??''))}" onchange="financeSaveProduct(this)">`;
+      return `<tr><td>${field('desc','Produto','text')}</td><td>${field('ref','Referência','text')}</td><td>${field('qty',r.priceBasis==='carton'?'Caixas':'Quantidade')}<small>${r.priceBasis==='carton'?'caixas':'un.'}</small></td><td>${field('priceForn','Preço fornecedor USD')}<small>USD/${r.priceBasis==='carton'?'caixa':'un.'}</small></td><td>${field('priceCli','Preço cliente USD')}<small>USD/${r.priceBasis==='carton'?'caixa':'un.'}</small></td><td>${field('plates','Cilindros USD')}</td><td>${field('sample','Amostras USD')}</td><td data-product-total="${index}:forn">${fUSD((r.qty||0)*(r.priceForn||0)+(r.plates||0)+(r.sample||0))}</td><td data-product-total="${index}:cli">${fUSD((r.qty||0)*(r.priceCli||0))}</td></tr>`;
     }).join('');
     h+=`<div style="margin-bottom:1rem;border:1px solid var(--bdr);border-radius:8px;overflow:hidden">
       <div onclick="finPopupToggleItems(this)" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:.5rem .7rem;background:var(--ltgry);font-size:.68rem;font-weight:700;color:var(--ink2);user-select:none">
@@ -3476,10 +3506,12 @@ function financeSaveProduct(input){
   const body=document.getElementById('finpop-body'),pi=body.dataset.pi;
   const p=payments.find(x=>x.pi===pi),index=Number(input.dataset.productIndex),key=input.dataset.productField;
   if(!p||!p.unitPrices?.[index]||!['desc','ref','qty','priceForn','priceCli','plates','sample'].includes(key))return;
-  const numeric=!['desc','ref'].includes(key),value=numeric?Number(input.value):input.value.trim();
+  const numeric=!['desc','ref'].includes(key);let value=numeric?Number(input.value):input.value.trim();
   if(numeric&&(input.value.trim()===''||!Number.isFinite(value)||value<0||(key==='qty'&&!Number.isInteger(value)))){
-    input.value=p.unitPrices[index][key]??0;toast('⚠ Informe um valor válido e não negativo','err');return;
+    input.value=itemDisplayValue(p.unitPrices[index],key)??0;toast('⚠ Informe um valor válido e não negativo','err');return;
   }
+  const factor=itemPriceFactor(p.unitPrices[index]);
+  if(numeric)value=key==='qty'?value*factor:['priceForn','priceCli'].includes(key)?value/factor:value;
   if(p.unitPrices[index][key]===value)return;
   pushUndo('Editar produto — IP '+pi);
   p.unitPrices[index][key]=value;
@@ -3615,7 +3647,7 @@ function renderStatusLists(){
   const fyYearInput=document.getElementById('fy-counter-year');if(fyYearInput&&!fyYearInput.value)fyYearInput.value=fyYear();loadFyNumberState();
   ['cli','forn','prod','cont'].forEach(tipo=>{
     const arr=tipo==='cli'?CLIENTES:tipo==='forn'?FORNECEDORES:tipo==='prod'?PRODUTOS:CONTEINERES;
-    document.getElementById('st-'+tipo+'-list').innerHTML=arr.map((v,i)=>`<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem"><span style="flex:1;font-size:.75rem;padding:.15rem .3rem">${esc(v)}</span>${['cli','prod'].includes(tipo)?`<button type="button" onclick="openMasterDocumentProfile('${tipo}',${i})" class="master-doc-btn">${tipo==='cli'?'Docs':'NCM'}</button>`:''}<button onclick="renameMestre('${tipo}',${i})" aria-label="Renomear" style="background:none;border:1px solid var(--bdr2);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--ink3)">✏</button><button onclick="deleteMestre('${tipo}',${i})" aria-label="Remover" style="background:none;border:1px solid var(--ltred);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--red)">✕</button></div>`).join('');
+    document.getElementById('st-'+tipo+'-list').innerHTML=arr.map((v,i)=>`<div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem"><span style="flex:1;font-size:.75rem;padding:.15rem .3rem">${esc(v)}</span>${['cli','forn','prod'].includes(tipo)?`<button type="button" onclick="openMasterDocumentProfile('${tipo}',${i})" class="master-doc-btn">${tipo==='prod'?'NCM':'Ficha'}</button>`:''}<button onclick="renameMestre('${tipo}',${i})" aria-label="Renomear" style="background:none;border:1px solid var(--bdr2);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--ink3)">✏</button><button onclick="deleteMestre('${tipo}',${i})" aria-label="Remover" style="background:none;border:1px solid var(--ltred);border-radius:4px;padding:.15rem .4rem;font-size:.68rem;cursor:pointer;color:var(--red)">✕</button></div>`).join('');
   });
   // Render milestone gaps editor
   document.getElementById('ms-gaps-list').innerHTML=MS_GAP_LABELS.map((lbl,i)=>{
@@ -3733,13 +3765,16 @@ function normalizeNcm(value){const text=String(value??'').trim(),digits=text.rep
 function validNcm(value){return !String(value??'').trim()||/^\d{4}\.\d{2}\.\d{2}$/.test(normalizeNcm(value));}
 function clientDocumentText(name){const profile=clientProfiles[orderSuggestionKey(name)];return profile?[profile.documentName||name,profile.documentAddress].filter(Boolean).join('\n'):name||'';}
 function openMasterDocumentProfile(kind,indexOrName){
- const list=kind==='cli'?CLIENTES:PRODUTOS,name=typeof indexOrName==='number'?list[indexOrName]:String(indexOrName||'').trim();
- if(!name){toast('Informe primeiro o nome do '+(kind==='cli'?'cliente':'produto')+'.','warn');return;}
- _masterDocumentContext={kind,name};const profile=kind==='cli'?clientProfiles[orderSuggestionKey(name)]||{}:productPackingFor(name)||{};
- document.getElementById('master-docs-title').textContent=kind==='cli'?'Cliente · dados para documentos':'Produto · cadastro';
+ const list=kind==='cli'?CLIENTES:kind==='forn'?FORNECEDORES:PRODUTOS,name=typeof indexOrName==='number'?list[indexOrName]:String(indexOrName||'').trim();
+ if(!name){toast('Informe primeiro o nome do '+(kind==='cli'?'cliente':kind==='forn'?'fornecedor':'produto')+'.','warn');return;}
+ _masterDocumentContext={kind,name};const profile=kind==='cli'?clientProfiles[orderSuggestionKey(name)]||{}:kind==='forn'?supplierProfiles[orderSuggestionKey(name)]||{}:productPackingFor(name)||{};
+ document.getElementById('master-docs-title').textContent=kind==='cli'?'Cliente · dados para documentos':kind==='forn'?'Fornecedor · cadastro':'Produto · cadastro';
  document.getElementById('master-docs-alias').value=name;
- document.getElementById('master-client-doc-fields').hidden=kind!=='cli';document.getElementById('master-product-doc-fields').hidden=kind!=='prod';
+ document.getElementById('master-client-doc-fields').hidden=kind==='prod';document.getElementById('master-product-doc-fields').hidden=kind!=='prod';
  document.getElementById('master-docs-name').value=profile.documentName||name;document.getElementById('master-docs-address').value=profile.documentAddress||'';document.getElementById('master-docs-ncm').value=profile.ncm||'';
+ document.getElementById('master-supplier-fields').hidden=kind!=='forn';
+ for(const field of ['country','contact','email','phone','notes'])document.getElementById('master-supplier-'+field).value=profile[field]||'';
+ document.querySelector('#master-client-doc-fields .master-doc-hint').textContent=kind==='forn'?'Preenche MANUFACTURER nos documentos novos ou ao usar dados do pedido.':'Preenche BUYER na PI, CI e PL. Use Enter para separar as linhas.';
  document.getElementById('ovl-master-docs').classList.add('open');ovlToFront('ovl-master-docs');
 }
 function openClientProfileFromOrder(button){openMasterDocumentProfile('cli',button.closest('.op-client').querySelector('[data-client-field="client"]').value);}
@@ -3748,11 +3783,11 @@ async function saveMasterDocumentProfile(){
  if(!authUser||!_cryptoKey){toast('Entre no Tracker para salvar o cadastro.','warn');return;}
  const {kind,name}=_masterDocumentContext,key=orderSuggestionKey(name),vaultKey=_cryptoKey,userId=authUser.id;
  const isCurrent=()=>vaultKey===_cryptoKey&&userId===authUser?.id;
- const profiles=kind==='cli'?clientProfiles:productPacking,old=profiles[key],list=kind==='cli'?CLIENTES:PRODUTOS;
- if(kind==='cli'){
+ const profiles=kind==='cli'?clientProfiles:kind==='forn'?supplierProfiles:productPacking,old=profiles[key],list=kind==='cli'?CLIENTES:kind==='forn'?FORNECEDORES:PRODUTOS;
+ if(kind==='cli'||kind==='forn'){
   const documentName=document.getElementById('master-docs-name').value.trim(),documentAddress=document.getElementById('master-docs-address').value.trim();
   if(!documentName){toast('Informe o nome do comprador nos documentos.','err');return;}
-  profiles[key]={...old,documentName,documentAddress,updatedAt:new Date().toISOString()};
+  profiles[key]={...old,documentName,documentAddress,updatedAt:new Date().toISOString(),...(kind==='forn'?Object.fromEntries(['country','contact','email','phone','notes'].map(field=>[field,document.getElementById('master-supplier-'+field).value.trim()])):{})};
  }else{
   const ncm=normalizeNcm(document.getElementById('master-docs-ncm').value);
   if(!validNcm(ncm)){toast('NCM: informe 8 dígitos, por exemplo 4202.92.00.','err');return;}
@@ -3778,7 +3813,7 @@ function deleteMestre(tipo,i){
 function renameMestre(tipo,i){
   const arr=tipo==='cli'?CLIENTES:tipo==='forn'?FORNECEDORES:tipo==='prod'?PRODUTOS:CONTEINERES;
   const novo=prompt(`Renomear "${arr[i]}" para:`,arr[i]);if(!novo||novo.trim()===arr[i])return;
-  const profiles=tipo==='cli'?clientProfiles:tipo==='prod'?productPacking:null;
+  const profiles=tipo==='cli'?clientProfiles:tipo==='forn'?supplierProfiles:tipo==='prod'?productPacking:null;
   if(profiles){const oldKey=orderSuggestionKey(arr[i]),newKey=orderSuggestionKey(novo);if(profiles[oldKey]&&!profiles[newKey])profiles[newKey]={...profiles[oldKey]};}
   arr[i]=novo.trim();saveAll();renderStatusLists();populateDatalistsMestre();toast('Renomeado ✓');
 }
@@ -3923,7 +3958,7 @@ function datePickerSync(targetId,isoVal){
    BACKUP / RESTORE
 ══════════════════════════════════════ */
 function exportBackup(){
-  const payload={version:5,exported:new Date().toISOString(),orders,payments,ledger,receipts,slst:SLST,clientes:CLIENTES,fornecedores:FORNECEDORES,produtos:PRODUTOS,conteineres:CONTEINERES,msGaps:MS_GAPS,docEvents:DOC_EVENTS,snoozed:SNOOZED,companyProfile,productPacking,clientProfiles};
+  const payload={version:5,exported:new Date().toISOString(),orders,payments,ledger,receipts,slst:SLST,clientes:CLIENTES,fornecedores:FORNECEDORES,produtos:PRODUTOS,conteineres:CONTEINERES,msGaps:MS_GAPS,docEvents:DOC_EVENTS,snoozed:SNOOZED,companyProfile,productPacking,clientProfiles,supplierProfiles};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='fgl_backup_'+todayDisp().replace(/\//g,'-')+'.json';a.click();
@@ -3945,6 +3980,7 @@ function importBackup(e){
       if(data.msGaps)MS_GAPS=data.msGaps;if(data.snoozed)SNOOZED=data.snoozed;
       productPacking=data.productPacking&&typeof data.productPacking==='object'?data.productPacking:{};
   clientProfiles=data.clientProfiles&&typeof data.clientProfiles==='object'?data.clientProfiles:{};
+  supplierProfiles=data.supplierProfiles&&typeof data.supplierProfiles==='object'?data.supplierProfiles:{};
       if(data.companyProfile)companyProfile=Object.assign(companyProfile,data.companyProfile);
       saveAll();renderAll();renderFinanceiro();
       toast('Backup restaurado ✓ ('+orders.length+' pedidos)');
@@ -4107,3 +4143,4 @@ window.addEventListener('scroll',hideAsiaActionPreview,true);window.addEventList
 new MutationObserver(()=>{if(asiaPreviewAnchor&&!asiaPreviewAnchor.isConnected)hideAsiaActionPreview();}).observe(document.body,{childList:true,subtree:true});
 </script></body>
 </html>
+
