@@ -2436,6 +2436,7 @@ function rvRenderCotacoes(){
       <td onclick="event.stopPropagation()"><textarea class="rv-cot-note" rows="2" aria-label="Notas da cotação" placeholder="+ Adicionar nota" data-quote="${esc(c.id)}" onblur="rvCotNote(this)">${esc(c.quoteNote||'')}</textarea></td>
       <td onclick="event.stopPropagation()">${rvCotFollowCell(c)}</td>
       <td style="white-space:nowrap">
+        <button class="btn-rvsm" onclick="event.stopPropagation();rvGerarCotacaoPDF(${c.id})" title="Abrir proposta para editar e salvar em PDF">Gerar PDF</button>
         ${jaConvertida?'':`<button class="btn-rvsm btn-conv" onclick="event.stopPropagation();rvConverterEmPedido(${c.id})">→ Pedido</button>`}
         <button class="btn-rvdel" onclick="event.stopPropagation();rvExcluirCotacao(${c.id})" title="Excluir" aria-label="Excluir cotação">🗑</button>
       </td>
@@ -2957,3 +2958,37 @@ initAuth().then(()=>{
 
 // Retired Prod BR ledger: remove only its dedicated local stores.
 localStorage.removeItem("av_ledger");localStorage.removeItem("av_receipts");
+
+
+
+// Prod BR quotes share the commercial proposal renderer with Preços 2027.
+// Explicit projection: no costs, suppliers, margins or internal notes leave this page.
+function rvCotacaoPDFData(rec){
+  const number=v=>Number.isFinite(Number(v))?Number(v):0;
+  const source=Array.isArray(rec.produtos)&&rec.produtos.length?rec.produtos:[{desc:rec.desc||rec.produto||'Produto',qtd:rec.qtd,pv:rec.pv}];
+  const itens=source.map(p=>({descricao:String(p.desc||p.descricao||'Produto'),qty:number(p.qtd),precoComCBS:number(p.pv)}));
+  if(!itens.length||itens.some(p=>p.qty<=0||p.precoComCBS<=0))throw new Error('Confira a quantidade e o preço de venda de todos os produtos antes de gerar o PDF.');
+  if(itens.length>100)throw new Error('A proposta comporta até 100 produtos.');
+  const cli=RV_CLIENTES2.find(c=>c.nome===rec.cliente)||{};
+  const now=new Date(),validade=new Date(now);validade.setDate(validade.getDate()+15);
+  return{origem:'prod-br',codigo:'COT-'+rec.id,emissao:now.toISOString(),validade:validade.toISOString(),cliente:String(rec.cliente||'Cliente'),
+    contato:'',local:String(cli.estado||''),projeto:'',lead:'Confira abaixo os produtos e valores desta cotação.',specs:[],
+    opcoes:[{embarque:'',itens}],freteCobrado:rec.freteIncluso?Math.max(0,number(rec.freteTotal)):0,
+    cond:[['Pagamento','A combinar.'],['Entrega','Prazo e local a confirmar.'],['Frete',rec.freteIncluso&&number(rec.freteTotal)>0?'Cobrado separadamente, conforme o resumo acima.':'A confirmar.'],['Validade','15 dias a partir da emissão.']]};
+}
+function rvGerarCotacaoPDF(id){
+  const rec=rvLoadCotacoes().find(c=>String(c.id)===String(id)&&!c.deleted);
+  if(!rec){toastSave('Cotação não encontrada.');return;}
+  if(location.protocol==='file:'){toastSave('Abra o Tracker pelo site para gerar a proposta.');return;}
+  let cotacao;try{cotacao=rvCotacaoPDFData(rec);}catch(error){toastSave(error.message);return;}
+  const popup=window.open('proposta.html?v=3','_blank');
+  if(!popup){toastSave('Permita pop-ups para abrir a proposta.');return;}
+  let sent=false;
+  const receive=event=>{
+    if(event.origin!==location.origin||event.source!==popup||event.data?.type!=='fgl-proposta-ready'||sent)return;
+    sent=true;window.removeEventListener('message',receive);clearTimeout(timer);
+    popup.postMessage({type:'fgl-proposta',cotacao,formato:'1p'},location.origin);
+  };
+  window.addEventListener('message',receive);
+  const timer=setTimeout(()=>{window.removeEventListener('message',receive);if(!sent&&!popup.closed)toastSave('A proposta não respondeu. Confira se proposta.html está atualizado no site.');},10000);
+}
