@@ -595,6 +595,7 @@ body.dark #int-tbl .ms-node .mc.done{background:transparent}
     <span class="finfo" id="int-cnt"></span>
     <div class="prod-asia-toolbar-actions">
       <button class="btn-add" onclick="openOrderModal(null)">＋ Nova operação</button>
+      <button class="bsm" onclick="openFyRegistry()">Documentos FY</button>
       <button class="bsm" onclick="openStatusModal()">🏷 Tags</button>
       <button class="bsm" onclick="exportCSV()">⬇ CSV</button>
       <div class="toggle-grp ci-subview-toggle">
@@ -2850,6 +2851,43 @@ async function reserveFyNumber(order,kind,manual='',year=fyYear()){
  if(!data?.number||!FY_FORMAT.test(data.number))throw new Error('Resposta de numeração inválida.');
  return data.number;
 }
+
+// One row per client: multi-client operations must never borrow another client's FY reference.
+function fyOperationReference(order,client,kind){
+ const field=kind==='PI'?'fyPiNumber':'fyCiNumber';
+ const own=client||order;if(FY_FORMAT.test(own?.[field]||''))return own[field];
+ const html=own?.documentEdits?.sheets?.[kind==='PI'?'proforma':'invoice'];
+ if(html){const doc=new DOMParser().parseFromString(html,'text/html'),value=doc.querySelector('[data-field="'+(kind==='PI'?'pi_number':'invoice_number')+'"]')?.textContent.trim();if(FY_FORMAT.test(value||''))return value;}
+ if(!client||(order.clients?.length||0)<=1)return legacyFyNumber(order,kind);
+ return '';
+}
+function fyRegistryRows(){
+ return orders.flatMap(order=>{
+  const clients=order.clients?.length?order.clients:[null];
+  return clients.map(client=>({num:order.num,clientId:client?.id||'',ip:order.pi||'',client:client?.client||order.client||'',po:client?.po||order.po||'',pi:fyOperationReference(order,client,'PI'),ci:fyOperationReference(order,client,'CIPL')}));
+ }).sort((a,b)=>(b.pi||b.ci).localeCompare(a.pi||a.ci,undefined,{numeric:true})||String(b.ip).localeCompare(String(a.ip),undefined,{numeric:true}));
+}
+function openFyRegistry(){
+ let overlay=document.getElementById('ovl-fy-registry');
+ if(!overlay){
+  overlay=document.createElement('div');overlay.id='ovl-fy-registry';overlay.className='ovl';overlay.onclick=e=>ovlOut(e,'fy-registry');
+  overlay.innerHTML='<div class="modal" style="width:1080px;max-width:96vw"><div class="mhdr"><h2>Documentos FY · PI e CI/PL por IP</h2><button class="mcls" aria-label="Fechar" onclick="closeOvl(&quot;fy-registry&quot;)">✕</button></div><div class="mbody"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><input id="fy-registry-search" placeholder="Buscar IP, cliente, PO ou número FY…" aria-label="Buscar documentos FY" oninput="renderFyRegistry()" style="flex:1;min-width:220px;padding:8px;border:1px solid var(--bdr2);border-radius:6px;font:inherit"><label style="display:flex;align-items:center;gap:5px;font-size:12px"><input id="fy-registry-all" type="checkbox" onchange="renderFyRegistry()">Incluir sem numeração</label><span id="fy-registry-count" style="font-size:12px;color:var(--ink3)"></span></div><div style="overflow:auto;max-height:60vh"><table style="width:100%"><thead><tr><th>IP</th><th>Cliente</th><th>PO cliente</th><th>PI FY</th><th>CI/PL FY</th><th></th></tr></thead><tbody id="fy-registry-rows"></tbody></table></div><p style="font-size:11px;color:var(--ink3);margin-top:12px">Referências dos pedidos carregados no Tracker. Consultar esta lista não emite nem altera números.</p></div></div>';
+  document.body.appendChild(overlay);
+ }
+ document.getElementById('fy-registry-search').value='';document.getElementById('fy-registry-all').checked=false;
+ renderFyRegistry();overlay.classList.add('open');ovlToFront('ovl-fy-registry');document.getElementById('fy-registry-search').focus();
+}
+function renderFyRegistry(){
+ const search=orderSuggestionKey(document.getElementById('fy-registry-search').value),all=document.getElementById('fy-registry-all').checked;
+ const rows=fyRegistryRows().filter(row=>(all||row.pi||row.ci)&&(!search||orderSuggestionKey([row.ip,row.client,row.po,row.pi,row.ci].join(' ')).includes(search)));
+ document.getElementById('fy-registry-count').textContent=rows.length+' registro'+(rows.length===1?'':'s');
+ document.getElementById('fy-registry-rows').innerHTML=rows.length?rows.map(row=>'<tr><td>'+esc(row.ip||'—')+'</td><td>'+esc(row.client||'—')+'</td><td>'+esc(row.po||'—')+'</td><td style="font-family:monospace">'+esc(row.pi||'—')+'</td><td style="font-family:monospace">'+esc(row.ci||'—')+'</td><td><button class="bsm" data-order="'+esc(String(row.num))+'" onclick="openFyRegistryOrder(this.dataset.order)">Abrir pedido</button></td></tr>').join(''):'<tr><td colspan="6" style="padding:18px;text-align:center;color:var(--ink3)">Nenhum documento encontrado.</td></tr>';
+}
+function openFyRegistryOrder(num){
+ const order=orders.find(o=>String(o.num)===String(num));if(!order)return;
+ closeOvl('fy-registry');openOrderModal(order.num);
+}
+
 function legacyFyNumber(order,kind){
  if(!order)return '';
  const existing=kind==='PI'?order.fyPiNumber:order.fyCiNumber||linkPay(order)?.clientInv;
@@ -3159,13 +3197,13 @@ function buildOrderDocumentPayload(baseOrder,client){
     buyerProfileVersion:clientProfiles[orderSuggestionKey(o.client)]?.updatedAt||undefined,
     supplier:o.supplier||(p&&p.supplier)||'',
     manufacturer:[...new Set((client?o.items:operationRows(baseOrder)).map(r=>r.supplier).filter(Boolean))].map(supplierDocumentText).join('\n\n'),
-    piNumber:o.fyPiNumber||legacyFyNumber(o,'PI'),
+    piNumber:fyOperationReference(baseOrder,client,'PI'),
     piDate:o.orderDate||'',
     // Commercial Invoice emitida ao cliente. Não confundir com p.inv,
     // que é a invoice recebida do fornecedor.
-    invoiceNumber:o.fyCiNumber||((p&&FY_FORMAT.test(p.clientInv||''))?p.clientInv:''),
+    invoiceNumber:fyOperationReference(baseOrder,client,'CIPL'),
     // O Tracker ainda não possui campo próprio para número da Packing List.
-    packingListNumber:o.fyCiNumber||((p&&FY_FORMAT.test(p.clientInv||''))?p.clientInv:''),
+    packingListNumber:fyOperationReference(baseOrder,client,'CIPL'),
     documentNumberingManaged:true,
     documentEdits:o.documentEdits,documentRevision:o.documentEditsRevision||0,
     items,totalQty,totalValue
@@ -3185,7 +3223,7 @@ function gerarDocs(num,clientId){
   if(client&&['PI','CIPL'].some(kind=>client[kind==='PI'?'fyPiNumber':'fyCiNumber']&&!client.fyNumbersRegistered?.[kind])){openOrderModal(baseOrder.num);toast('Registre a referência FY deste cliente antes de abrir os documentos.','warn');return;}
   const payload=buildOrderDocumentPayload(baseOrder,client);
   if(!payload){toast('⚠ Este pedido não tem produtos lançados','err');return;}
-  const win=window.open('export-docs.html?v=68','_blank');
+  const win=window.open('export-docs.html?v=69','_blank');
   if(!win){toast('⚠ Pop-up bloqueado — libere pop-ups para este site e tente de novo','err');return;}
   const TRACKER_ORIGIN=window.location.origin;
   const docToken=crypto.randomUUID();
@@ -4156,4 +4194,5 @@ window.addEventListener('scroll',hideAsiaActionPreview,true);window.addEventList
 new MutationObserver(()=>{if(asiaPreviewAnchor&&!asiaPreviewAnchor.isConnected)hideAsiaActionPreview();}).observe(document.body,{childList:true,subtree:true});
 </script></body>
 </html>
+
 
